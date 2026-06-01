@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>白板 // WHITEBOARD</title>
+<style>
+:root{--bg:#0f0f1a;--surface:#1a1a2e;--border:#27272a;--accent:#6c5ce7;--text:#eee;--dim:#666}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+.toolbar{display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--surface);border-bottom:1px solid var(--border);flex-wrap:wrap}
+.tool-group{display:flex;gap:4px;padding:0 6px;border-right:1px solid var(--border)}
+.tool-group:last-child{border:none}
+.tbtn{width:32px;height:32px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--dim);font-size:0.85rem;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.tbtn:hover{background:rgba(255,255,255,0.05);color:var(--text)}
+.tbtn.active{border-color:var(--accent);color:var(--accent);background:rgba(108,92,231,0.1)}
+.color-dot{width:22px;height:22px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+.color-dot.active{border-color:white;transform:scale(1.15)}
+input[type="range"]{width:60px;height:4px;-webkit-appearance:none;background:rgba(255,255,255,0.1);border-radius:2px}
+input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;background:var(--accent);border-radius:50%;cursor:pointer}
+.size-label{font-size:0.6rem;color:var(--dim);min-width:20px;text-align:center}
+canvas{flex:1;cursor:crosshair;background:#111}
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <div class="tool-group">
+    <button class="tbtn active" data-tool="pen" onclick="setTool('pen')">✏️</button>
+    <button class="tbtn" data-tool="line" onclick="setTool('line')">╱</button>
+    <button class="tbtn" data-tool="rect" onclick="setTool('rect')">▭</button>
+    <button class="tbtn" data-tool="circle" onclick="setTool('circle')">○</button>
+    <button class="tbtn" data-tool="eraser" onclick="setTool('eraser')">⌫</button>
+  </div>
+  <div class="tool-group" id="colors"></div>
+  <div class="tool-group">
+    <button class="tbtn" onclick="changeSize(-1)">−</button>
+    <span class="size-label" id="size-label">3</span>
+    <button class="tbtn" onclick="changeSize(1)">+</button>
+  </div>
+  <div class="tool-group">
+    <button class="tbtn" onclick="undo()">↩</button>
+    <button class="tbtn" onclick="clearCanvas()">🗑️</button>
+    <button class="tbtn" onclick="saveCanvas()">💾</button>
+    <button class="tbtn" onclick="toggleGrid()">▦</button>
+  </div>
+</div>
+<canvas id="canvas"></canvas>
+<script>
+const canvas=document.getElementById('canvas');
+const ctx=canvas.getContext('2d');
+let W,H,tool='pen',color='#eee',size=3,drawing=false,grid=false;
+let paths=[],currentPath=null,undoStack=[];
+const COLORS=['#eee','#ff6b6b','#feca57','#48dbfb','#ff9ff3','#54a0ff','#5f27cd','#01a3a4','#f368e0','#ff9f43'];
+function resize(){W=canvas.width=window.innerWidth;H=canvas.height=canvas.height=canvas.parentElement.clientHeight;if(grid)drawGrid();}
+window.addEventListener('resize',resize);
+function initColors(){
+  const c=document.getElementById('colors');
+  COLORS.forEach(cl=>{
+    const d=document.createElement('div');d.className='color-dot'+(cl===color?' active':'');
+    d.style.background=cl;d.onclick=()=>{color=cl;document.querySelectorAll('.color-dot').forEach(x=>x.classList.remove('active'));d.classList.add('active');};
+    c.appendChild(d);
+  });
+}
+function drawGrid(){
+  ctx.save();ctx.strokeStyle='rgba(255,255,255,0.03)';ctx.lineWidth=0.5;
+  for(let x=0;x<W;x+=30){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=30){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+  ctx.restore();
+}
+function redraw(){
+  ctx.clearRect(0,0,W,H);ctx.fillStyle='#111';ctx.fillRect(0,0,W,H);
+  if(grid)drawGrid();
+  paths.forEach(p=>{
+    if(p.type==='path')drawPath(p);
+    else if(p.type==='line'){ctx.beginPath();ctx.moveTo(p.x1,p.y1);ctx.lineTo(p.x2,p.y2);ctx.strokeStyle=p.color;ctx.lineWidth=p.size;ctx.lineCap='round';ctx.stroke();}
+    else if(p.type==='rect'){ctx.strokeStyle=p.color;ctx.lineWidth=p.size;ctx.strokeRect(p.x,p.y,p.w,p.h);}
+    else if(p.type==='circle'){ctx.beginPath();ctx.arc(p.cx,p.cy,p.r,0,Math.PI*2);ctx.strokeStyle=p.color;ctx.lineWidth=p.size;ctx.stroke();}
+  });
+}
+function drawPath(p){
+  if(p.points.length<2)return;ctx.beginPath();ctx.moveTo(p.points[0].x,p.points[0].y);
+  for(let i=1;i<p.points.length;i++){ctx.lineTo(p.points[i].x,p.points[i].y);}
+  ctx.strokeStyle=p.color;ctx.lineWidth=p.size;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();
+}
+function getPos(e){const r=canvas.getBoundingClientRect();const t=e.touches?e.touches[0]:e;return{x:t.clientX-r.left,y:t.clientY-r.top};}
+canvas.addEventListener('mousedown',startDraw);canvas.addEventListener('mousemove',moveDraw);canvas.addEventListener('mouseup',endDraw);
+canvas.addEventListener('touchstart',e=>{e.preventDefault();startDraw(e);},{passive:false});
+canvas.addEventListener('touchmove',e=>{e.preventDefault();moveDraw(e);},{passive:false});
+canvas.addEventListener('touchend',endDraw);
+let startX,startY,snapshot;
+function startDraw(e){
+  drawing=true;const p=getPos(e);
+  if(tool==='pen'||tool==='eraser'){
+    currentPath={type:'path',points:[p],color:tool==='eraser'?'#111':color,size:tool==='eraser'?size*4:size};
+  }else{startX=p.x;startY=p.y;snapshot=ctx.getImageData(0,0,W,H);}
+}
+function moveDraw(e){
+  if(!drawing)return;const p=getPos(e);
+  if(tool==='pen'||tool==='eraser'){currentPath.points.push(p);redraw();drawPath(currentPath);}
+  else{ctx.putImageData(snapshot,0,0);ctx.strokeStyle=color;ctx.lineWidth=size;ctx.lineCap='round';
+    if(tool==='line'){ctx.beginPath();ctx.moveTo(startX,startY);ctx.lineTo(p.x,p.y);ctx.stroke();}
+    else if(tool==='rect'){ctx.strokeRect(startX,startY,p.x-startX,p.y-startY);}
+    else if(tool==='circle'){const r=Math.sqrt((p.x-startX)**2+(p.y-startY)**2);ctx.beginPath();ctx.arc(startX,startY,r,0,Math.PI*2);ctx.stroke();}
+  }
+}
+function endDraw(){
+  if(!drawing)return;drawing=false;
+  if(currentPath&&currentPath.points.length>1){paths.push(currentPath);}
+  else if(startX!==undefined){
+    const p=paths.length;const last={type:tool,x1:startX,y1:startY,x2:arguments[0]?.clientX?getPos(arguments[0]).x:startX,y2:arguments[0]?.clientY?getPos(arguments[0]).y:startY,
+      x:Math.min(startX,startX),y:Math.min(startY,startY),w:0,h:0,cx:startX,cy:startY,r:0,color,size};
+    if(tool==='line'){last.x2=last.x1;last.y2=last.y1;}
+    paths.push(last);
+  }
+  currentPath=null;undoStack=[];redraw();
+}
+function setTool(t){tool=t;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));canvas.style.cursor=t==='eraser'?'cell':'crosshair';}
+function changeSize(d){size=Math.max(1,Math.min(30,size+d));document.getElementById('size-label').textContent=size;}
+function undo(){if(paths.length){undoStack.push(paths.pop());redraw();}}
+function clearCanvas(){if(confirm('清空画布？')){paths=[];redraw();}}
+function saveCanvas(){const a=document.createElement('a');a.href=canvas.toDataURL();a.download='whiteboard.png';a.click();}
+function toggleGrid(){grid=!grid;redraw();}
+resize();initColors();redraw();
+</script>
+</body>
+</html>

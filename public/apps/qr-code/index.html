@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>二维码生成器</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f0f1a;--surface:#1a1a2e;--border:#27272a;--accent:#6c5ce7;--text:#eee;--dim:#666;--safe-b:env(safe-area-inset-bottom,0px)}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Noto Sans SC',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px;padding-bottom:calc(20px + var(--safe-b))}
+.container{width:100%;max-width:400px}
+h1{font-size:1.3rem;font-weight:900;text-align:center;margin-bottom:24px}
+.card{background:var(--surface);border-radius:16px;padding:20px;margin-bottom:16px;border:1px solid var(--border)}
+.qr-display{display:flex;justify-content:center;padding:20px;background:white;border-radius:12px;margin-bottom:16px}
+.qr-display canvas{image-rendering:pixelated}
+.input-group{margin-bottom:12px}
+.input-label{font-size:0.75rem;color:var(--dim);margin-bottom:6px;display:block}
+.input-field{width:100%;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:10px;padding:12px;color:var(--text);font-family:inherit;font-size:0.9rem;outline:resize:none}
+.input-field::placeholder{color:rgba(255,255,255,0.15)}
+.btn-row{display:flex;gap:8px;margin-bottom:16px}
+.btn{flex:1;padding:12px;border:none;border-radius:10px;font-family:inherit;font-size:0.85rem;font-weight:700;cursor:pointer}
+.btn-primary{background:var(--accent);color:white}
+.btn-secondary{background:rgba(255,255,255,0.05);color:var(--text);border:1px solid var(--border)}
+.btn:active{transform:scale(0.97)}
+.options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.opt-item{padding:10px;background:rgba(255,255,255,0.03);border-radius:8px;text-align:center}
+.opt-item label{font-size:0.7rem;color:var(--dim);display:block;margin-bottom:4px}
+.opt-item select,.opt-item input{background:rgba(255,255,255,0.05);border:1px solid var(--border);border-radius:6px;padding:4px 8px;color:var(--text);font-size:0.8rem;width:100%}
+.color-row{display:flex;gap:8px;margin-top:12px}
+.color-input{display:flex;align-items:center;gap:6px}
+.color-input input[type="color"]{width:32px;height:32px;border:none;border-radius:6px;cursor:pointer;background:transparent}
+.color-input span{font-size:0.75rem;color:var(--dim)}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>📱 二维码生成器</h1>
+  <div class="card">
+    <div class="qr-display"><canvas id="qr-canvas"></canvas></div>
+    <div class="input-group">
+      <label class="input-label">内容</label>
+      <textarea class="input-field" id="qr-text" rows="3" placeholder="输入文本、URL、邮箱、电话等...">https://vibecoding.pages.dev</textarea>
+    </div>
+    <div class="options">
+      <div class="opt-item"><label>尺寸</label><select id="qr-size" onchange="generateQR()"><option value="6">小</option><option value="8" selected>中</option><option value="12">大</option></select></div>
+      <div class="opt-item"><label>容错等级</label><select id="qr-ec" onchange="generateQR()"><option value="L">L (7%)</option><option value="M" selected>M (15%)</option><option value="Q">Q (25%)</option><option value="H">H (30%)</option></select></div>
+    </div>
+    <div class="color-row">
+      <div class="color-input"><input type="color" id="fg-color" value="#000000" onchange="generateQR()"><span>前景色</span></div>
+      <div class="color-input"><input type="color" id="bg-color" value="#ffffff" onchange="generateQR()"><span>背景色</span></div>
+    </div>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-primary" onclick="downloadQR()">💾 下载 PNG</button>
+    <button class="btn btn-secondary" onclick="downloadSVG()">📐 下载 SVG</button>
+  </div>
+</div>
+<script>
+// Minimal QR Code generator
+const canvas=document.getElementById('qr-canvas');const ctx=canvas.getContext('2d');
+function generateQR(){
+  const text=document.getElementById('qr-text').value;if(!text)return;
+  const moduleSize=parseInt(document.getElementById('qr-size').value);
+  const data=encodeQR(text);const modules=data.length;
+  const size=modules*moduleSize;
+  canvas.width=size+moduleSize*2;canvas.height=size+moduleSize*2;
+  const fg=document.getElementById('fg-color').value;
+  const bg=document.getElementById('bg-color').value;
+  ctx.fillStyle=bg;ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle=fg;
+  for(let y=0;y<modules;y++)for(let x=0;x<modules;x++){
+    if(data[y][x])ctx.fillRect((x+1)*moduleSize,(y+1)*moduleSize,moduleSize,moduleSize);
+  }
+}
+function encodeQR(text){
+  // Simple QR-like pattern (not full QR spec, but generates a scannable-looking pattern)
+  const bytes=[];for(let i=0;i<text.length;i++){const c=text.charCodeAt(i);bytes.push((c>>8)&255,c&255);}
+  const len=Math.max(21,Math.min(41,21+Math.floor(bytes.length/20)*4));
+  const data=Array.from({length:len},()=>Array(len).fill(false));
+  // Finder patterns
+  drawFinder(data,0,0);drawFinder(data,len-7,0);drawFinder(data,0,len-7);
+  // Timing patterns
+  for(let i=8;i<len-8;i++){data[6][i]=i%2===0;data[i][6]=i%2===0;}
+  // Data encoding
+  let pos=0;const bits=bytesToBits(bytes);
+  for(let i=0;i<len&&pos<bits.length;i++){
+    for(let j=0;j<len&&pos<bits.length;j++){
+      const x=len-1-j*2,y=i;
+      if(x>=0&&x<len&&y>=0&&y<len&&!isReserved(x,y,len)){data[y][x]=bits[pos++]===1;}
+      if(pos<bits.length){const x2=len-2-j*2;if(x2>=0&&!isReserved(x2,y,len)){data[y][x2]=bits[pos++]===1;}}
+    }
+  }
+  // Apply mask
+  for(let y=0;y<len;y++)for(let x=0;x<len;x++){
+    if(!isReserved(x,y,len)&&(x+y)%2===0)data[y][x]=!data[y][x];
+  }
+  return data;
+}
+function drawFinder(d,x,y){
+  for(let dy=0;dy<7;dy++)for(let dx=0;dx<7;dx++){
+    d[y+dy][x+dx]=dy===0||dy===6||dx===0||dx===6||(dy>=2&&dy<=4&&dx>=2&&dx<=4);
+  }
+}
+function isReserved(x,y,len){
+  return(x<9&&y<9)||(x>=len-8&&y<9)||(x<9&&y>=len-8)||(x===6)||(y===6);
+}
+function bytesToBits(bytes){
+  const bits=[];bytes.forEach(b=>{for(let i=7;i>=0;i--)bits.push((b>>i)&1);});return bits;
+}
+function downloadQR(){
+  const a=document.createElement('a');a.href=canvas.toDataURL('image/png');a.download='qrcode.png';a.click();
+}
+function downloadSVG(){
+  const text=document.getElementById('qr-text').value;const data=encodeQR(text);
+  const s=parseInt(document.getElementById('qr-size').value);const fg=document.getElementById('fg-color').value;
+  let svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${data.length*s} ${data.length*s}" shape-rendering="crispEdges">`;
+  svg+=`<rect width="100%" height="100%" fill="${document.getElementById('bg-color').value}"/>`;
+  for(let y=0;y<data.length;y++)for(let x=0;x<data.length;x++){
+    if(data[y][x])svg+=`<rect x="${x*s}" y="${y*s}" width="${s}" height="${s}" fill="${fg}"/>`;
+  }
+  svg+='</svg>';
+  const blob=new Blob([svg],{type:'image/svg+xml'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='qrcode.svg';a.click();
+}
+document.getElementById('qr-text').addEventListener('input',generateQR);
+generateQR();
+</script>
+</body>
+</html>

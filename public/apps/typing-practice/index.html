@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>打字练习 // TYPING</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f0f1a;--surface:#1a1a2e;--border:#27272a;--accent:#6c5ce7;--green:#00b894;--red:#ff6b6b;--text:#eee;--dim:#666;--safe-b:env(safe-area-inset-bottom,0px)}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Noto Sans SC',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px;padding-bottom:calc(20px + var(--safe-b))}
+.container{width:100%;max-width:600px}
+h1{font-size:1.3rem;font-weight:900;text-align:center;margin-bottom:20px}
+.stats-row{display:flex;gap:12px;margin-bottom:20px}
+.stat{flex:1;text-align:center;padding:14px;background:var(--surface);border-radius:12px;border:1px solid var(--border)}
+.stat-num{font-size:1.8rem;font-weight:900;font-family:'JetBrains Mono',monospace}
+.stat-label{font-size:0.65rem;color:var(--dim);margin-top:2px}
+.text-display{padding:24px;background:var(--surface);border-radius:16px;border:1px solid var(--border);margin-bottom:20px;min-height:120px;font-family:'JetBrains Mono',monospace;font-size:1.1rem;line-height:2;position:relative}
+.text-display .cursor{display:inline-block;width:2px;height:1.2em;background:var(--accent);animation:blink 1s infinite;vertical-align:text-bottom}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+.correct{color:var(--green)}
+.wrong{color:var(--red);text-decoration:underline}
+.current{color:var(--text);border-bottom:2px solid var(--accent)}
+.upcoming{color:var(--dim)}
+.input-area{width:100%;background:var(--surface);border:2px solid var(--border);border-radius:12px;padding:14px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:1rem;outline:none;transition:border-color 0.2s;resize:none}
+.input-area:focus{border-color:var(--accent)}
+.input-area::placeholder{color:rgba(255,255,255,0.15)}
+.btn-row{display:flex;gap:8px;margin-top:16px}
+.btn{flex:1;padding:12px;border:none;border-radius:10px;font-family:inherit;font-size:0.85rem;font-weight:700;cursor:pointer}
+.btn-primary{background:var(--accent);color:white}
+.btn-secondary{background:rgba(255,255,255,0.05);color:var(--text);border:1px solid var(--border)}
+.btn:active{transform:scale(0.97)}
+.modes{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+.mode-btn{padding:6px 14px;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--dim);font-family:inherit;font-size:0.75rem;cursor:pointer}
+.mode-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(108,92,231,0.1)}
+.result-card{display:none;background:var(--surface);border-radius:16px;padding:24px;text-align:center;border:1px solid var(--border);margin-top:16px}
+.result-card.active{display:block}
+.result-big{font-size:3rem;font-weight:900;color:var(--accent)}
+.result-details{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+.result-item{padding:12px;background:rgba(255,255,255,0.03);border-radius:8px}
+.result-item .val{font-size:1.2rem;font-weight:700}
+.result-item .lbl{font-size:0.65rem;color:var(--dim);margin-top:2px}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>⌨️ 打字练习</h1>
+  <div class="stats-row">
+    <div class="stat"><div class="stat-num" id="wpm">0</div><div class="stat-label">WPM</div></div>
+    <div class="stat"><div class="stat-num" id="accuracy">100</div><div class="stat-label">准确率 %</div></div>
+    <div class="stat"><div class="stat-num" id="time">0</div><div class="stat-label">秒</div></div>
+    <div class="stat"><div class="stat-num" id="chars">0</div><div class="stat-label">字符</div></div>
+  </div>
+  <div class="modes">
+    <button class="mode-btn active" onclick="setMode('en')">英文</button>
+    <button class="mode-btn" onclick="setMode('code')">代码</button>
+    <button class="mode-btn" onclick="setMode('num')">数字</button>
+    <button class="mode-btn" onclick="setMode('punc')">符号</button>
+  </div>
+  <div class="text-display" id="text-display"></div>
+  <textarea class="input-area" id="input" placeholder="开始输入..." autofocus></textarea>
+  <div class="btn-row">
+    <button class="btn btn-primary" onclick="resetTest()">🔄 重新开始</button>
+    <button class="btn btn-secondary" onclick="newText()">📝 换一段</button>
+  </div>
+  <div class="result-card" id="result-card">
+    <div class="result-big" id="result-wpm">0 WPM</div>
+    <div class="result-details">
+      <div class="result-item"><div class="val" id="r-accuracy">0%</div><div class="lbl">准确率</div></div>
+      <div class="result-item"><div class="val" id="r-time">0s</div><div class="lbl">用时</div></div>
+      <div class="result-item"><div class="val" id="r-chars">0</div><div class="lbl">字符数</div></div>
+      <div class="result-item"><div class="val" id="r-errors">0</div><div class="lbl">错误数</div></div>
+    </div>
+  </div>
+</div>
+<script>
+const TEXTS={
+  en:["The quick brown fox jumps over the lazy dog. Pack my box with five dozen liquor jugs. How vexingly quick daft zebras jump! The five boxing wizards jump quickly.","Technology is best when it brings people together. The advance of technology is based on making it fit in so that you don't really even notice it.","Innovation distinguishes between a leader and a follower. Stay hungry, stay foolish. The only way to do great work is to love what you do.","The future belongs to those who believe in the beauty of their dreams. It does not matter how slowly you go as long as you do not stop."],
+  code:['const hello = "world";\nfunction greet(name) {\n  return `Hello, ${name}!`;\n}\nconst arr = [1, 2, 3];\narr.map(x => x * 2);\n\nimport React from "react";\nconst App = () => {\n  return <div>Hello</div>;\n};','if (condition) {\n  doSomething();\n} else {\n  doOther();\n}\n\nfor (let i = 0; i < 10; i++) {\n  console.log(i);\n}\n\ntry {\n  await fetch(url);\n} catch (err) {\n  console.error(err);\n}'],
+  num:['1234567890 0987654321\n13579 24680 1122334455\n9876543210 5556667778\n12345678901234567890'],
+  punc:['!@#$%^&*()_+\n{}|[]\\;\':",./<>?\n~`!@#$%^&*()_+-=\n[{}]|\\;:\'",.<>?/~`\nHello! How are you? I\'m fine, thanks. "Really?" Yes, indeed.']
+};
+let mode='en',currentText='',typed='',startTime=null,timer=null,errors=0,completed=false;
+function newText(){
+  const texts=TEXTS[mode];currentText=texts[Math.floor(Math.random()*texts.length)];
+  typed='';errors=0;completed=false;startTime=null;clearInterval(timer);
+  document.getElementById('input').value='';document.getElementById('result-card').classList.remove('active');
+  updateDisplay();updateStats();
+}
+function setMode(m){mode=m;document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('active',b.textContent.includes({en:'英文',code:'代码',num:'数字',punc:'符号'}[m])));newText();}
+function updateDisplay(){
+  const display=document.getElementById('text-display');
+  let html='';
+  for(let i=0;i<currentText.length;i++){
+    if(i<typed.length){
+      html+=`<span class="${typed[i]===currentText[i]?'correct':'wrong'}">${currentText[i]}</span>`;
+    }else if(i===typed.length){
+      html+=`<span class="current">${currentText[i]}</span><span class="cursor"></span>`;
+    }else{
+      html+=`<span class="upcoming">${currentText[i]}</span>`;
+    }
+  }
+  display.innerHTML=html;
+}
+function updateStats(){
+  if(!startTime){document.getElementById('wpm').textContent='0';return;}
+  const elapsed=(Date.now()-startTime)/1000;const minutes=elapsed/60;
+  const wpm=minutes>0?Math.round((typed.length/5)/minutes):0;
+  const acc=typed.length>0?Math.round(((typed.length-errors)/typed.length)*100):100;
+  document.getElementById('wpm').textContent=wpm;
+  document.getElementById('accuracy').textContent=acc;
+  document.getElementById('time').textContent=Math.round(elapsed);
+  document.getElementById('chars').textContent=typed.length;
+}
+function showResult(){
+  completed=true;clearInterval(timer);
+  const elapsed=(Date.now()-startTime)/1000;const minutes=elapsed/60;
+  const wpm=minutes>0?Math.round((typed.length/5)/minutes):0;
+  const acc=typed.length>0?Math.round(((typed.length-errors)/typed.length)*100):100;
+  document.getElementById('result-wpm').textContent=wpm+' WPM';
+  document.getElementById('r-accuracy').textContent=acc+'%';
+  document.getElementById('r-time').textContent=Math.round(elapsed)+'s';
+  document.getElementById('r-chars').textContent=typed.length;
+  document.getElementById('r-errors').textContent=errors;
+  document.getElementById('result-card').classList.add('active');
+}
+document.getElementById('input').addEventListener('input',e=>{
+  if(completed)return;
+  if(!startTime){startTime=Date.now();timer=setInterval(updateStats,100);}
+  const val=e.target.value;
+  if(val.length>typed.length){
+    const newChar=val[val.length-1];const pos=typed.length;
+    if(pos<currentText.length&&newChar!==currentText[pos])errors++;
+    typed+=newChar;
+  }else{typed=val;}
+  updateDisplay();updateStats();
+  if(typed.length>=currentText.length)showResult();
+});
+function resetTest(){newText();document.getElementById('input').focus();}
+newText();
+</script>
+</body>
+</html>

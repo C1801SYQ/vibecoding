@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>密码生成器</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f0f1a;--surface:#1a1a2e;--border:#27272a;--accent:#6c5ce7;--green:#00b894;--red:#ff6b6b;--text:#eee;--dim:#666;--safe-b:env(safe-area-inset-bottom,0px)}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Noto Sans SC',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px;padding-bottom:calc(20px + var(--safe-b))}
+.container{width:100%;max-width:420px}
+h1{font-size:1.3rem;font-weight:900;text-align:center;margin-bottom:24px}
+.card{background:var(--surface);border-radius:16px;padding:20px;margin-bottom:16px;border:1px solid var(--border)}
+.password-display{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.password-text{flex:1;font-family:'JetBrains Mono',monospace;font-size:1.2rem;font-weight:700;word-break:break-all;line-height:1.4;padding:12px;background:rgba(255,255,255,0.03);border-radius:10px;min-height:50px}
+.copy-btn{width:42px;height:42px;border-radius:10px;border:1px solid var(--border);background:rgba(255,255,255,0.04);color:var(--text);font-size:1.1rem;cursor:pointer;flex-shrink:0}
+.copy-btn:active{background:var(--green);border-color:var(--green)}
+.strength-bar{height:4px;border-radius:2px;background:rgba(255,255,255,0.06);margin-bottom:8px;overflow:hidden}
+.strength-fill{height:100%;border-radius:2px;transition:width 0.3s,background 0.3s}
+.strength-label{font-size:0.75rem;color:var(--dim);text-align:right;margin-bottom:4px}
+.option{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid rgba(255,255,255,0.04)}
+.option:last-child{border:none}
+.option-label{font-size:0.85rem}
+.option-value{display:flex;align-items:center;gap:10px}
+.option-value button{width:30px;height:30px;border-radius:8px;border:1px solid var(--border);background:rgba(255,255,255,0.04);color:var(--text);font-size:1rem;cursor:pointer}
+.option-value span{font-weight:700;min-width:24px;text-align:center}
+.toggle{width:44px;height:24px;border-radius:12px;background:rgba(255,255,255,0.1);border:none;cursor:pointer;position:relative;transition:background 0.3s}
+.toggle.on{background:var(--accent)}
+.toggle::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:white;transition:transform 0.3s}
+.toggle.on::after{transform:translateX(20px)}
+.gen-btn{width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(135deg,var(--accent),#4834d4);color:white;font-family:inherit;font-size:1rem;font-weight:700;cursor:pointer;margin-bottom:16px}
+.gen-btn:active{transform:scale(0.98)}
+.history{font-size:0.75rem;color:var(--dim)}
+.history-item{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:rgba(255,255,255,0.02);border-radius:8px;margin-bottom:4px;font-family:'JetBrains Mono',monospace;font-size:0.7rem;word-break:break-all}
+.history-item button{background:none;border:none;color:var(--dim);cursor:pointer;font-size:0.8rem}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🔐 密码生成器</h1>
+  <div class="card">
+    <div class="password-display">
+      <div class="password-text" id="password"></div>
+      <button class="copy-btn" onclick="copyPassword()">📋</button>
+    </div>
+    <div class="strength-bar"><div class="strength-fill" id="strength-fill"></div></div>
+    <div class="strength-label" id="strength-label"></div>
+  </div>
+  <div class="card">
+    <div class="option">
+      <span class="option-label">密码长度</span>
+      <div class="option-value">
+        <button onclick="adjustLen(-1)">−</button>
+        <span id="len-val">16</span>
+        <button onclick="adjustLen(1)">+</button>
+      </div>
+    </div>
+    <div class="option"><span class="option-label">大写字母 A-Z</span><button class="toggle on" id="t-upper" onclick="toggleOpt(this)"></button></div>
+    <div class="option"><span class="option-label">小写字母 a-z</span><button class="toggle on" id="t-lower" onclick="toggleOpt(this)"></button></div>
+    <div class="option"><span class="option-label">数字 0-9</span><button class="toggle on" id="t-digits" onclick="toggleOpt(this)"></button></div>
+    <div class="option"><span class="option-label">特殊符号 !@#$</span><button class="toggle on" id="t-symbols" onclick="toggleOpt(this)"></button></div>
+    <div class="option"><span class="option-label">排除歧义字符 Il1O0</span><button class="toggle" id="t-noambiguous" onclick="toggleOpt(this)"></button></div>
+  </div>
+  <button class="gen-btn" onclick="generate()">🔄 生成密码</button>
+  <div class="card history">
+    <div style="margin-bottom:8px;font-weight:700">📜 历史记录</div>
+    <div id="history-list"></div>
+  </div>
+</div>
+<script>
+let len=16,history=[];
+const UPPER='ABCDEFGHIJKLMNOPQRSTUVWXYZ',LOWER='abcdefghijklmnopqrstuvwxyz',DIGITS='0123456789',SYMBOLS='!@#$%^&*()_+-=[]{}|;:,.<>?';
+const AMBIGUOUS='Il1O0';
+function getChars(){
+  let chars='';
+  if(document.getElementById('t-upper').classList.contains('on'))chars+=UPPER;
+  if(document.getElementById('t-lower').classList.contains('on'))chars+=LOWER;
+  if(document.getElementById('t-digits').classList.contains('on'))chars+=DIGITS;
+  if(document.getElementById('t-symbols').classList.contains('on'))chars+=SYMBOLS;
+  if(!chars)chars=LOWER+UPPER+DIGITS;
+  if(document.getElementById('t-noambiguous').classList.contains('on'))chars=chars.split('').filter(c=>!AMBIGUOUS.includes(c)).join('');
+  return chars;
+}
+function generate(){
+  const chars=getChars();let pw='';
+  const arr=new Uint32Array(len);crypto.getRandomValues(arr);
+  for(let i=0;i<len;i++)pw+=chars[arr[i]%chars.length];
+  document.getElementById('password').textContent=pw;
+  updateStrength(pw);
+  history.unshift(pw);if(history.length>10)history.pop();
+  renderHistory();
+}
+function updateStrength(pw){
+  let score=0;
+  if(pw.length>=8)score++;if(pw.length>=12)score++;if(pw.length>=16)score++;if(pw.length>=20)score++;
+  if(/[a-z]/.test(pw)&&/[A-Z]/.test(pw))score++;if(/\d/.test(pw))score++;if(/[^a-zA-Z0-9]/.test(pw))score++;
+  const levels=[{w:'20%',c:'var(--red)',t:'弱'},{w:'40%',c:'var(--red)',t:'较弱'},{w:'60%',c:'#feca57',t:'中等'},{w:'80%',c:'var(--green)',t:'强'},{w:'100%',c:'var(--green)',t:'非常强'}];
+  const lvl=levels[Math.min(score,4)];
+  document.getElementById('strength-fill').style.width=lvl.w;
+  document.getElementById('strength-fill').style.background=lvl.c;
+  document.getElementById('strength-label').textContent='强度: '+lvl.t;
+}
+function adjustLen(d){len=Math.max(4,Math.min(64,len+d));document.getElementById('len-val').textContent=len;generate();}
+function toggleOpt(btn){btn.classList.toggle('on');generate();}
+function copyPassword(){
+  const pw=document.getElementById('password').textContent;
+  navigator.clipboard.writeText(pw).then(()=>{const b=document.querySelector('.copy-btn');b.textContent='✅';setTimeout(()=>b.textContent='📋',1500);});
+}
+function renderHistory(){
+  document.getElementById('history-list').innerHTML=history.map(p=>`<div class="history-item"><span>${p}</span><button onclick="navigator.clipboard.writeText('${p}')">📋</button></div>`).join('');
+}
+generate();
+</script>
+</body>
+</html>
