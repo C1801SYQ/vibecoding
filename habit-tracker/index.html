@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f0f1a">
+<title>每日打卡 // HABIT TRACKER</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0f0f1a; --card: #1a1a2e; --accent: #6c5ce7;
+  --green: #00b894; --orange: #fdcb6e; --red: #ff6b6b;
+  --blue: #0984e3; --text: #eee; --dim: #666;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: 'Noto Sans SC', system-ui, sans-serif;
+  background: var(--bg); color: var(--text);
+  min-height: 100vh; min-height: 100dvh;
+  padding-bottom: calc(20px + var(--safe-b));
+}
+
+/* Header */
+.header {
+  padding: 20px; text-align: center;
+}
+.header h1 { font-size: 1.3rem; font-weight: 900; margin-bottom: 4px; }
+.header .date { font-size: 0.8rem; color: var(--dim); }
+
+/* Streak Banner */
+.streak-banner {
+  margin: 0 20px 20px; padding: 20px;
+  background: linear-gradient(135deg, var(--accent), #4834d4);
+  border-radius: 16px; text-align: center;
+}
+.streak-num { font-size: 3rem; font-weight: 900; }
+.streak-label { font-size: 0.8rem; opacity: 0.7; margin-top: 2px; }
+.streak-bar { display: flex; gap: 4px; justify-content: center; margin-top: 12px; }
+.streak-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: rgba(255,255,255,0.2);
+}
+.streak-dot.done { background: white; box-shadow: 0 0 8px rgba(255,255,255,0.5); }
+
+/* Stats Row */
+.stats-row {
+  display: flex; gap: 10px; padding: 0 20px; margin-bottom: 20px;
+}
+.stat-card {
+  flex: 1; background: var(--card);
+  border-radius: 12px; padding: 14px; text-align: center;
+}
+.stat-num { font-size: 1.5rem; font-weight: 900; }
+.stat-label { font-size: 0.65rem; color: var(--dim); margin-top: 2px; }
+
+/* Habit List */
+.habit-list { padding: 0 20px; }
+.habit-item {
+  display: flex; align-items: center; gap: 14px;
+  padding: 16px; background: var(--card);
+  border-radius: 14px; margin-bottom: 10px;
+  cursor: pointer; transition: all 0.2s;
+}
+.habit-item:active { transform: scale(0.98); }
+.habit-icon {
+  width: 44px; height: 44px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.4rem; flex-shrink: 0;
+}
+.habit-info { flex: 1; }
+.habit-name { font-size: 0.95rem; font-weight: 700; }
+.habit-desc { font-size: 0.7rem; color: var(--dim); margin-top: 2px; }
+.habit-streak { font-size: 0.65rem; color: var(--orange); margin-top: 3px; }
+.habit-check {
+  width: 36px; height: 36px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.12);
+  background: transparent; color: transparent;
+  font-size: 1.2rem; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.3s;
+}
+.habit-check.checked {
+  background: var(--green); border-color: var(--green);
+  color: white; box-shadow: 0 4px 12px rgba(0,184,148,0.4);
+  animation: check-pop 0.3s ease;
+}
+@keyframes check-pop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.3); }
+  100% { transform: scale(1); }
+}
+
+/* Week View */
+.week-section {
+  padding: 0 20px; margin-top: 20px;
+}
+.week-title { font-size: 0.8rem; color: var(--dim); margin-bottom: 10px; }
+.week-grid {
+  display: grid; grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.week-cell {
+  aspect-ratio: 1; border-radius: 8px;
+  background: var(--card);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  font-size: 0.6rem; gap: 2px;
+}
+.week-cell .day { color: var(--dim); }
+.week-cell .dots { display: flex; gap: 2px; }
+.week-cell .dot {
+  width: 4px; height: 4px; border-radius: 50%;
+}
+.week-cell.today { border: 1px solid var(--accent); }
+
+/* FAB */
+.fab {
+  position: fixed; bottom: calc(25px + var(--safe-b));
+  right: 20px; width: 56px; height: 56px;
+  border-radius: 50%; border: none;
+  background: linear-gradient(135deg, var(--accent), #4834d4);
+  color: white; font-size: 1.8rem;
+  box-shadow: 0 6px 20px rgba(108,92,231,0.4);
+  cursor: pointer; z-index: 50;
+  display: flex; align-items: center; justify-content: center;
+}
+.fab:active { transform: scale(0.9); }
+
+/* Modal */
+.modal-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.6); z-index: 100;
+  align-items: flex-end; justify-content: center;
+}
+.modal-overlay.active { display: flex; }
+.modal {
+  background: var(--card); border-radius: 20px 20px 0 0;
+  padding: 20px; padding-bottom: calc(20px + var(--safe-b));
+  width: 100%; max-width: 500px;
+  animation: slide-up 0.3s ease;
+}
+.modal-title { font-size: 1rem; font-weight: 700; text-align: center; margin-bottom: 20px; }
+.form-group { margin-bottom: 14px; }
+.form-label { font-size: 0.75rem; color: var(--dim); margin-bottom: 6px; display: block; }
+.form-input {
+  width: 100%; background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 10px; padding: 12px 14px;
+  color: var(--text); font-family: inherit;
+  font-size: 0.9rem; outline: none;
+}
+.form-input::placeholder { color: rgba(255,255,255,0.2); }
+.emoji-grid {
+  display: grid; grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+}
+.emoji-btn {
+  aspect-ratio: 1; border-radius: 8px;
+  border: 2px solid transparent;
+  background: rgba(255,255,255,0.04);
+  font-size: 1.2rem; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.emoji-btn.active { border-color: var(--accent); background: rgba(108,92,231,0.15); }
+.color-row {
+  display: flex; gap: 8px;
+}
+.color-dot {
+  width: 30px; height: 30px; border-radius: 50%;
+  border: 3px solid transparent; cursor: pointer;
+}
+.color-dot.active { border-color: white; }
+.submit-btn {
+  width: 100%; padding: 14px; border: none;
+  border-radius: 12px; font-family: inherit;
+  font-size: 1rem; font-weight: 700;
+  background: linear-gradient(135deg, var(--accent), #4834d4);
+  color: white; cursor: pointer; margin-top: 10px;
+}
+
+/* Long press menu */
+.ctx-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.5); z-index: 150;
+  align-items: center; justify-content: center;
+}
+.ctx-overlay.active { display: flex; }
+.ctx-box {
+  background: var(--card); border-radius: 16px;
+  padding: 10px; width: 200px;
+}
+.ctx-option {
+  padding: 14px; border-radius: 10px;
+  font-size: 0.9rem; cursor: pointer;
+  text-align: center;
+}
+.ctx-option:active { background: rgba(255,255,255,0.05); }
+.ctx-option.danger { color: var(--red); }
+
+@keyframes slide-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>✅ 每日打卡</h1>
+  <div class="date" id="today-date"></div>
+</div>
+
+<div class="streak-banner">
+  <div class="streak-num" id="streak-num">0</div>
+  <div class="streak-label">连续打卡天数</div>
+  <div class="streak-bar" id="streak-bar"></div>
+</div>
+
+<div class="stats-row">
+  <div class="stat-card">
+    <div class="stat-num" id="stat-today">0/0</div>
+    <div class="stat-label">今日完成</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-num" id="stat-rate">0%</div>
+    <div class="stat-label">本周完成率</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-num" id="stat-best">0</div>
+    <div class="stat-label">最佳连续</div>
+  </div>
+</div>
+
+<div class="habit-list" id="habit-list"></div>
+
+<div class="week-section">
+  <div class="week-title">📅 本周打卡</div>
+  <div class="week-grid" id="week-grid"></div>
+</div>
+
+<button class="fab" onclick="openModal()">+</button>
+
+<!-- Add Modal -->
+<div class="modal-overlay" id="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-title">新建习惯</div>
+    <div class="form-group">
+      <label class="form-label">选择图标</label>
+      <div class="emoji-grid" id="emoji-grid"></div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">习惯名称</label>
+      <input class="form-input" id="habit-name" placeholder="例如：早起、喝水、运动...">
+    </div>
+    <div class="form-group">
+      <label class="form-label">颜色</label>
+      <div class="color-row" id="color-row"></div>
+    </div>
+    <button class="submit-btn" onclick="addHabit()">添加</button>
+  </div>
+</div>
+
+<!-- Context -->
+<div class="ctx-overlay" id="ctx-overlay" onclick="if(event.target===this)closeCtx()">
+  <div class="ctx-box">
+    <div class="ctx-option danger" onclick="deleteHabit()">🗑️ 删除习惯</div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════
+   每日打卡 - 核心引擎
+   ═══════════════════════════════════════ */
+const EMOJIS = ['⏰','💧','🏃','📖','🧘','💪','🍎','😴','🎯','✍️','🎸','🧹','🌅','💊','🧑‍💻','🥗'];
+const COLORS = ['#6c5ce7','#00b894','#e94560','#0984e3','#fdcb6e','#e17055'];
+
+let habits = loadHabits();
+let records = loadRecords();
+let selectedEmoji = 0;
+let selectedColor = 0;
+let ctxHabitId = null;
+
+function loadHabits() {
+  const h = localStorage.getItem('habit-list');
+  return h ? JSON.parse(h) : [
+    { id: 1, emoji: '⏰', name: '早起', color: 0 },
+    { id: 2, emoji: '💧', name: '喝8杯水', color: 1 },
+    { id: 3, emoji: '🏃', name: '运动30分钟', color: 2 },
+    { id: 4, emoji: '📖', name: '阅读30分钟', color: 3 },
+  ];
+}
+function loadRecords() {
+  const r = localStorage.getItem('habit-records');
+  return r ? JSON.parse(r) : {};
+}
+function saveHabits() { localStorage.setItem('habit-list', JSON.stringify(habits)); }
+function saveRecords() { localStorage.setItem('habit-records', JSON.stringify(records)); }
+
+function today() { return new Date().toISOString().slice(0, 10); }
+function isDone(habitId, date) {
+  return records[date] && records[date].includes(habitId);
+}
+function toggleHabit(habitId) {
+  const d = today();
+  if (!records[d]) records[d] = [];
+  const idx = records[d].indexOf(habitId);
+  if (idx >= 0) records[d].splice(idx, 1);
+  else records[d].push(habitId);
+  saveRecords();
+  render();
+}
+
+// ── Render ──
+function render() {
+  const d = today();
+  const now = new Date();
+  const dayNames = ['日','一','二','三','四','五','六'];
+  document.getElementById('today-date').textContent = `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日 星期${dayNames[now.getDay()]}`;
+
+  const todayDone = records[d] || [];
+  const doneCount = habits.filter(h => todayDone.includes(h.id)).length;
+
+  // Habit list
+  const list = document.getElementById('habit-list');
+  list.innerHTML = habits.map(h => {
+    const done = isDone(h.id, d);
+    const streak = calcStreak(h.id);
+    return `<div class="habit-item" oncontextmenu="event.preventDefault();openCtx(${h.id})">
+      <div class="habit-icon" style="background:${COLORS[h.color]}22;color:${COLORS[h.color]}">${h.emoji}</div>
+      <div class="habit-info">
+        <div class="habit-name">${h.name}</div>
+        <div class="habit-streak">🔥 连续 ${streak} 天</div>
+      </div>
+      <button class="habit-check ${done ? 'checked' : ''}" onclick="event.stopPropagation();toggleHabit(${h.id})">${done ? '✓' : ''}</button>
+    </div>`;
+  }).join('');
+
+  // Stats
+  document.getElementById('stat-today').textContent = `${doneCount}/${habits.length}`;
+
+  // Streak
+  let streak = 0;
+  const d2 = new Date();
+  while (true) {
+    const dk = d2.toISOString().slice(0, 10);
+    if (habits.every(h => isDone(h.id, dk))) { streak++; d2.setDate(d2.getDate() - 1); }
+    else break;
+  }
+  document.getElementById('streak-num').textContent = streak;
+  const bar = document.getElementById('streak-bar');
+  bar.innerHTML = Array.from({length:7}, (_, i) => {
+    const dd = new Date(); dd.setDate(dd.getDate() - (6-i));
+    const dk = dd.toISOString().slice(0, 10);
+    const allDone = habits.length > 0 && habits.every(h => isDone(h.id, dk));
+    return `<div class="streak-dot ${allDone ? 'done' : ''}"></div>`;
+  }).join('');
+
+  // Best streak
+  let best = streak, cur = 0;
+  const d3 = new Date();
+  for (let i = 0; i < 365; i++) {
+    const dk = d3.toISOString().slice(0, 10);
+    if (habits.every(h => isDone(h.id, dk))) { cur++; best = Math.max(best, cur); }
+    else cur = 0;
+    d3.setDate(d3.getDate() - 1);
+  }
+  document.getElementById('stat-best').textContent = best;
+
+  // Week rate
+  let weekDone = 0, weekTotal = 0;
+  for (let i = 0; i < 7; i++) {
+    const dd = new Date(); dd.setDate(dd.getDate() - i);
+    const dk = dd.toISOString().slice(0, 10);
+    habits.forEach(h => {
+      weekTotal++;
+      if (isDone(h.id, dk)) weekDone++;
+    });
+  }
+  document.getElementById('stat-rate').textContent = weekTotal ? Math.round(weekDone/weekTotal*100) + '%' : '0%';
+
+  // Week grid
+  const wg = document.getElementById('week-grid');
+  const todayD = new Date();
+  wg.innerHTML = Array.from({length:7}, (_, i) => {
+    const dd = new Date(); dd.setDate(todayD.getDate() - (6-i));
+    const dk = dd.toISOString().slice(0, 10);
+    const dayNames2 = ['日','一','二','三','四','五','六'];
+    const isToday = dk === today();
+    const dots = habits.map(h => `<div class="dot" style="background:${isDone(h.id, dk) ? COLORS[h.color] : 'rgba(255,255,255,0.1)'}"></div>`).join('');
+    return `<div class="week-cell ${isToday ? 'today' : ''}">
+      <span class="day">${dayNames2[dd.getDay()]}</span>
+      <div class="dots">${dots}</div>
+    </div>`;
+  }).join('');
+}
+
+function calcStreak(habitId) {
+  let streak = 0;
+  const d = new Date();
+  while (true) {
+    const dk = d.toISOString().slice(0, 10);
+    if (isDone(habitId, dk)) { streak++; d.setDate(d.getDate() - 1); }
+    else break;
+  }
+  return streak;
+}
+
+// ── Modal ──
+function openModal() {
+  document.getElementById('modal-overlay').classList.add('active');
+  document.getElementById('habit-name').value = '';
+  selectedEmoji = 0; selectedColor = 0;
+  renderEmojiGrid(); renderColorRow();
+}
+function closeModal() { document.getElementById('modal-overlay').classList.remove('active'); }
+function renderEmojiGrid() {
+  document.getElementById('emoji-grid').innerHTML = EMOJIS.map((e, i) => `
+    <button class="emoji-btn ${i === selectedEmoji ? 'active' : ''}" onclick="selectedEmoji=${i};renderEmojiGrid()">${e}</button>
+  `).join('');
+}
+function renderColorRow() {
+  document.getElementById('color-row').innerHTML = COLORS.map((c, i) => `
+    <div class="color-dot ${i === selectedColor ? 'active' : ''}" style="background:${c}" onclick="selectedColor=${i};renderColorRow()"></div>
+  `).join('');
+}
+function addHabit() {
+  const name = document.getElementById('habit-name').value.trim();
+  if (!name) return;
+  habits.push({ id: Date.now(), emoji: EMOJIS[selectedEmoji], name, color: selectedColor });
+  saveHabits(); closeModal(); render();
+}
+
+// ── Context ──
+function openCtx(id) { ctxHabitId = id; document.getElementById('ctx-overlay').classList.add('active'); }
+function closeCtx() { document.getElementById('ctx-overlay').classList.remove('active'); }
+function deleteHabit() {
+  habits = habits.filter(h => h.id !== ctxHabitId);
+  saveHabits(); render(); closeCtx();
+}
+
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f0f23">
+<title>算命先生 // FORTUNE TELLER</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;700;900&family=Noto+Serif+SC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0f0f23; --card: #1a1a3e; --gold: #ffd700;
+  --gold-dim: rgba(255,215,0,0.3); --red: #ff4757;
+  --green: #2ed573; --blue: #1e90ff;
+  --text: #eee; --dim: #666;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: 'Noto Sans SC', system-ui, sans-serif;
+  background: var(--bg); color: var(--text);
+  min-height: 100vh; min-height: 100dvh;
+  overflow-x: hidden;
+  display: flex; flex-direction: column;
+  align-items: center;
+}
+
+/* Stars background */
+.stars {
+  position: fixed; inset: 0; z-index: 0;
+  overflow: hidden; pointer-events: none;
+}
+.star {
+  position: absolute; width: 2px; height: 2px;
+  background: white; border-radius: 50%;
+  animation: twinkle var(--dur) ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%,100% { opacity: 0.2; }
+  50% { opacity: 1; }
+}
+
+.content {
+  position: relative; z-index: 1;
+  width: 100%; max-width: 400px;
+  padding: 20px; padding-bottom: calc(40px + var(--safe-b));
+}
+
+/* Header */
+.header {
+  text-align: center; margin-bottom: 25px;
+  padding-top: env(safe-area-inset-top, 20px);
+}
+.header .icon { font-size: 3rem; margin-bottom: 8px; }
+.header h1 {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 1.6rem; font-weight: 900;
+  color: var(--gold);
+  text-shadow: 0 0 20px rgba(255,215,0,0.4);
+}
+.header .sub {
+  font-size: 0.75rem; color: var(--dim);
+  margin-top: 4px; letter-spacing: 3px;
+}
+
+/* Input Section */
+.input-section {
+  background: var(--card); border-radius: 20px;
+  padding: 20px; margin-bottom: 20px;
+  border: 1px solid var(--gold-dim);
+}
+.input-section h3 {
+  font-size: 0.85rem; color: var(--gold);
+  margin-bottom: 12px; text-align: center;
+}
+.input-group { margin-bottom: 12px; }
+.input-label { font-size: 0.75rem; color: var(--dim); margin-bottom: 6px; display: block; }
+.input-field {
+  width: 100%; background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 10px; padding: 12px 14px;
+  color: var(--text); font-family: inherit;
+  font-size: 0.9rem; outline: none;
+}
+.input-field::placeholder { color: rgba(255,255,255,0.15); }
+select.input-field { cursor: pointer; }
+
+.divination-btn {
+  width: 100%; padding: 14px; border: none;
+  border-radius: 14px; font-family: inherit;
+  font-size: 1.1rem; font-weight: 900;
+  background: linear-gradient(135deg, var(--gold), #ff8c00);
+  color: #1a1a2e; cursor: pointer;
+  margin-top: 8px;
+  box-shadow: 0 6px 25px rgba(255,215,0,0.3);
+  letter-spacing: 4px;
+}
+.divination-btn:active { transform: scale(0.97); }
+
+/* Quick Fortune */
+.quick-section {
+  display: flex; gap: 8px; margin-bottom: 20px;
+}
+.quick-btn {
+  flex: 1; padding: 12px 8px;
+  background: var(--card); border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 12px; color: var(--text);
+  font-family: inherit; font-size: 0.7rem;
+  cursor: pointer; text-align: center;
+}
+.quick-btn:active { border-color: var(--gold); }
+.quick-btn .emoji { font-size: 1.5rem; display: block; margin-bottom: 4px; }
+
+/* Result Card */
+.result-card {
+  display: none; background: var(--card);
+  border-radius: 20px; padding: 24px;
+  border: 1px solid var(--gold-dim);
+  margin-bottom: 20px;
+  animation: fade-in 0.5s ease;
+}
+.result-card.active { display: block; }
+@keyframes fade-in { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+.result-header {
+  text-align: center; margin-bottom: 16px;
+}
+.result-type {
+  font-size: 0.7rem; color: var(--gold);
+  letter-spacing: 2px; margin-bottom: 6px;
+}
+.result-title {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 1.3rem; font-weight: 900;
+  color: var(--gold);
+}
+.result-seal {
+  font-size: 2.5rem; margin: 10px 0;
+}
+
+.result-body {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 0.95rem; line-height: 1.8;
+  color: rgba(255,255,255,0.85);
+  margin-bottom: 16px;
+  padding: 16px;
+  background: rgba(255,215,0,0.03);
+  border-radius: 12px;
+  border-left: 3px solid var(--gold);
+}
+
+.result-details {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 10px; margin-bottom: 16px;
+}
+.detail-item {
+  padding: 10px; background: rgba(255,255,255,0.03);
+  border-radius: 8px; text-align: center;
+}
+.detail-label { font-size: 0.65rem; color: var(--dim); }
+.detail-value { font-size: 0.85rem; font-weight: 700; margin-top: 3px; }
+
+.result-footer {
+  text-align: center; font-size: 0.7rem;
+  color: var(--dim); padding-top: 10px;
+  border-top: 1px solid rgba(255,255,255,0.06);
+}
+
+/* Lucky Items */
+.lucky-section {
+  display: flex; gap: 8px; flex-wrap: wrap;
+  margin-top: 12px;
+}
+.lucky-tag {
+  padding: 4px 10px; border-radius: 20px;
+  background: rgba(255,215,0,0.08);
+  border: 1px solid var(--gold-dim);
+  font-size: 0.7rem; color: var(--gold);
+}
+
+/* History */
+.history-section {
+  width: 100%; margin-top: 10px;
+}
+.history-title {
+  font-size: 0.8rem; color: var(--dim);
+  margin-bottom: 10px;
+}
+.history-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px; background: var(--card);
+  border-radius: 12px; margin-bottom: 6px;
+  cursor: pointer;
+}
+.history-item:active { opacity: 0.7; }
+.history-icon { font-size: 1.5rem; }
+.history-info { flex: 1; }
+.history-type { font-size: 0.7rem; color: var(--gold); }
+.history-text { font-size: 0.8rem; margin-top: 2px; }
+.history-date { font-size: 0.6rem; color: var(--dim); }
+
+/* Share */
+.share-btn {
+  width: 100%; padding: 12px; margin-top: 12px;
+  background: rgba(255,215,0,0.1);
+  border: 1px solid var(--gold-dim);
+  border-radius: 10px; color: var(--gold);
+  font-family: inherit; font-size: 0.85rem;
+  cursor: pointer;
+}
+</style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+
+<div class="content">
+  <div class="header">
+    <div class="icon">🔮</div>
+    <h1>算命先生</h1>
+    <div class="sub">命 由 天 定 · 运 由 己 造</div>
+  </div>
+
+  <!-- Input -->
+  <div class="input-section">
+    <h3>✦ 请输入您的信息 ✦</h3>
+    <div class="input-group">
+      <label class="input-label">姓名</label>
+      <input class="input-field" id="name" placeholder="请输入您的姓名">
+    </div>
+    <div class="input-group">
+      <label class="input-label">生辰八字（阳历生日）</label>
+      <input class="input-field" id="birthday" type="date">
+    </div>
+    <div class="input-group">
+      <label class="input-label">想问什么？</label>
+      <select class="input-field" id="question">
+        <option value="overall">综合运势</option>
+        <option value="love">姻缘感情</option>
+        <option value="career">事业财运</option>
+        <option value="health">健康平安</option>
+        <option value="study">学业考试</option>
+      </select>
+    </div>
+    <button class="divination-btn" onclick="divinate()">🔮 开始算命</button>
+  </div>
+
+  <!-- Quick Fortune -->
+  <div class="quick-section">
+    <button class="quick-btn" onclick="quickFortune('daily')"><span class="emoji">📅</span>每日运势</button>
+    <button class="quick-btn" onclick="quickFortune('love')"><span class="emoji">💕</span>桃花运</button>
+    <button class="quick-btn" onclick="quickFortune('lucky')"><span class="emoji">🍀</span>幸运数字</button>
+    <button class="quick-btn" onclick="quickFortune('zodiac')"><span class="emoji">♎</span>星座运势</button>
+  </div>
+
+  <!-- Result -->
+  <div class="result-card" id="result-card"></div>
+
+  <!-- History -->
+  <div class="history-section">
+    <div class="history-title">📜 算命记录</div>
+    <div id="history-list"></div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════
+   算命先生 - 核心引擎
+   ═══════════════════════════════════════ */
+
+// Stars
+const starsEl = document.getElementById('stars');
+for (let i = 0; i < 80; i++) {
+  const s = document.createElement('div');
+  s.className = 'star';
+  s.style.left = Math.random()*100 + '%';
+  s.style.top = Math.random()*100 + '%';
+  s.style.setProperty('--dur', (2+Math.random()*3) + 's');
+  s.style.animationDelay = Math.random()*3 + 's';
+  starsEl.appendChild(s);
+}
+
+// Data
+const FORTUNES = {
+  overall: [
+    { title: '大吉', icon: '🌕', color: '#2ed573', text: '紫气东来，万事亨通。近期运势如日中天，贵人相助，诸事顺遂。宜把握良机，积极进取，必有丰厚回报。' },
+    { title: '中吉', icon: '🌖', color: '#1e90ff', text: '稳中求进，渐入佳境。虽然偶有小波折，但总体向好。保持平常心，脚踏实地，好运自然来。' },
+    { title: '小吉', icon: '🌗', color: '#ffa502', text: '否极泰来，柳暗花明。之前的困难即将过去，新的机遇正在酝酿。耐心等待，时机成熟自然水到渠成。' },
+    { title: '末吉', icon: '🌘', color: '#ff6348', text: '韬光养晦，蓄势待发。当前不宜冒进，适合沉淀积累。多学习、多思考，为未来的腾飞做准备。' },
+  ],
+  love: [
+    { title: '桃花盛开', icon: '🌸', color: '#ff6b81', text: '红鸾星动，姻缘将至。单身者近期有望遇到心仪对象，已有伴者感情更加甜蜜。用心经营，真爱可期。' },
+    { title: '细水长流', icon: '💕', color: '#ff4757', text: '感情平稳，需要经营。平淡中见真情，不要忽视身边人的付出。多一些陪伴，少一些计较。' },
+    { title: '静待花开', icon: '🌿', color: '#7bed9f', text: '缘分未到，莫急莫躁。先把最好的自己修炼好，对的人自然会出现。独处也是一种成长。' },
+    { title: '破镜重圆', icon: '🌙', color: '#70a1ff', text: '旧情难忘，心有牵绊。如果还有感情，不妨给彼此一个机会。但也要记住，过去的事就让它过去。' },
+  ],
+  career: [
+    { title: '步步高升', icon: '🚀', color: '#2ed573', text: '官星高照，事业腾飞。近期有升职加薪的机会，贵人运旺。大胆展示自己的能力，领导会看到你的价值。' },
+    { title: '财源广进', icon: '💰', color: '#ffd700', text: '财星入命，收入增加。投资理财有好运，正财偏财皆有收获。但切记不要贪心，见好就收。' },
+    { title: '稳扎稳打', icon: '📊', color: '#1e90ff', text: '事业平稳，不宜冒险。做好本职工作，积累经验和人脉。时机成熟时，机会自然找上门。' },
+    { title: '韬光养晦', icon: '📚', color: '#a29bfe', text: '蛰伏期，暗中蓄力。表面看似平淡，实则在积累势能。多学习新技能，为未来发展铺路。' },
+  ],
+  health: [
+    { title: '龙马精神', icon: '💪', color: '#2ed573', text: '身体康健，精力充沛。保持良好的作息和饮食习惯，适当运动，健康状态会越来越好。' },
+    { title: '注意休息', icon: '😴', color: '#ffa502', text: '身体发出信号，需要关注。近期工作压力大，容易疲劳。注意劳逸结合，保证充足睡眠。' },
+    { title: '调养为主', icon: '🍵', color: '#7bed9f', text: '身体需要调养。多吃清淡食物，保持心情舒畅。适当运动，远离不良习惯。' },
+    { title: '身心兼顾', icon: '🧘', color: '#70a1ff', text: '身体无大恙，但心理压力大。学会释放情绪，找朋友倾诉，或者培养一个兴趣爱好。' },
+  ],
+  study: [
+    { title: '金榜题名', icon: '🏆', color: '#ffd700', text: '文昌星照，学业有成。近期学习效率高，考试运好。保持专注，付出必有回报。' },
+    { title: '勤能补拙', icon: '📖', color: '#1e90ff', text: '天道酬勤，贵在坚持。虽然不是最聪明的，但只要努力，一定能取得好成绩。' },
+    { title: '劳逸结合', icon: '🎯', color: '#ff6348', text: '学习需要方法，不能死读书。适当放松，劳逸结合，效率会更高。' },
+    { title: '另辟蹊径', icon: '💡', color: '#a29bfe', text: '传统方法效果不佳，尝试新的学习方式。找到适合自己的方法，事半功倍。' },
+  ],
+};
+
+const ZODIAC = ['白羊座','金牛座','双子座','巨蟹座','狮子座','处女座','天秤座','天蝎座','射手座','摩羯座','水瓶座','双鱼座'];
+const ZODIAC_DATES = ['3/21-4/19','4/20-5/20','5/21-6/21','6/22-7/22','7/23-8/22','8/23-9/22','9/23-10/23','10/24-11/22','11/23-12/21','12/22-1/19','1/20-2/18','2/19-3/20'];
+const LUCKY_NUMS = ['6','8','3','9','1','7','2','5','4','0'];
+const LUCKY_COLORS = ['红色','金色','蓝色','绿色','紫色','白色','粉色','橙色'];
+const LUCKY_DIRS = ['东','南','西','北','东南','东北','西南','西北'];
+const LUCKY_THINGS = ['咖啡','书籍','音乐','花朵','糖果','镜子','围巾','手表','手机','钥匙'];
+
+function hash(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) { h = ((h << 5) - h) + str.charCodeAt(i); h |= 0; }
+  return Math.abs(h);
+}
+
+function getZodiac(month, day) {
+  const dates = [20,19,21,22,23,23,23,24,23,24,22,21];
+  return (day < dates[month - 1]) ? month - 1 + 12 : month - 1;
+}
+
+// ── Divination ──
+function divinate() {
+  const name = document.getElementById('name').value.trim() || '有缘人';
+  const birthday = document.getElementById('birthday').value;
+  const question = document.getElementById('question').value;
+  const seed = name + birthday + question + new Date().toDateString();
+
+  const fortunes = FORTUNES[question];
+  const fortune = fortunes[hash(seed) % fortunes.length];
+
+  const birthDate = birthday ? new Date(birthday) : new Date(2000, 0, 1);
+  const month = birthDate.getMonth() + 1;
+  const day = birthDate.getDate();
+  const zodiacIdx = getZodiac(month, day);
+
+  const luckyNum = LUCKY_NUMS[hash(seed + 'num') % LUCKY_NUMS.length];
+  const luckyColor = LUCKY_COLORS[hash(seed + 'color') % LUCKY_COLORS.length];
+  const luckyDir = LUCKY_DIRS[hash(seed + 'dir') % LUCKY_DIRS.length];
+  const luckyThing = LUCKY_THINGS[hash(seed + 'thing') % LUCKY_THINGS.length];
+
+  const card = document.getElementById('result-card');
+  card.className = 'result-card active';
+  card.innerHTML = `
+    <div class="result-header">
+      <div class="result-type">${fortune.title}</div>
+      <div class="result-title">${name} 的 ${getQuestionName(question)}</div>
+      <div class="result-seal">${fortune.icon}</div>
+    </div>
+    <div class="result-body">${fortune.text}</div>
+    <div class="result-details">
+      <div class="detail-item"><div class="detail-label">星座</div><div class="detail-value">${ZODIAC[zodiacIdx]}</div></div>
+      <div class="detail-item"><div class="detail-label">幸运数字</div><div class="detail-value" style="color:var(--gold)">${luckyNum}</div></div>
+      <div class="detail-item"><div class="detail-label">幸运颜色</div><div class="detail-value">${luckyColor}</div></div>
+      <div class="detail-item"><div class="detail-label">吉利方位</div><div class="detail-value">${luckyDir}方</div></div>
+    </div>
+    <div class="lucky-section">
+      <span class="lucky-tag">🍀 ${luckyThing}</span>
+      <span class="lucky-tag">🔢 ${luckyNum}</span>
+      <span class="lucky-tag">🎨 ${luckyColor}</span>
+      <span class="lucky-tag">🧭 ${luckyDir}</span>
+    </div>
+    <div class="result-footer">🔮 仅供娱乐参考 · 命运掌握在自己手中</div>
+    <button class="share-btn" onclick="shareResult()">📤 分享给朋友</button>
+  `;
+
+  // Save history
+  saveHistory({ name, question: getQuestionName(question), title: fortune.title, icon: fortune.icon, date: new Date().toLocaleString('zh-CN') });
+
+  card.scrollIntoView({ behavior: 'smooth' });
+}
+
+function quickFortune(type) {
+  const seed = type + new Date().toDateString() + Math.random();
+  const card = document.getElementById('result-card');
+  let html = '';
+
+  if (type === 'daily') {
+    const score = 60 + Math.floor(hash(seed) % 41);
+    const tips = ['宜出门社交', '宜学习充电', '宜运动健身', '宜陪伴家人', '宜整理房间', '宜早睡早起'];
+    const tip = tips[hash(seed + 'tip') % tips.length];
+    html = `
+      <div class="result-header">
+        <div class="result-type">今日运势</div>
+        <div class="result-title">${score}分</div>
+        <div class="result-seal">${score >= 80 ? '🌟' : score >= 60 ? '☀️' : '🌤️'}</div>
+      </div>
+      <div class="result-body">今日综合运势得分 ${score} 分。${tip}，把握好当下的每一个机会，好运自然会降临。</div>
+      <div class="result-footer">🔮 仅供娱乐参考</div>
+    `;
+  } else if (type === 'love') {
+    const score = 50 + Math.floor(hash(seed) % 51);
+    html = `
+      <div class="result-header">
+        <div class="result-type">桃花运</div>
+        <div class="result-title">${score >= 80 ? '桃花爆棚' : score >= 60 ? '桃花朵朵' : '静待花开'}</div>
+        <div class="result-seal">${score >= 80 ? '🌸' : score >= 60 ? '💕' : '🌿'}</div>
+      </div>
+      <div class="result-body">桃花指数：${score}%。${score >= 80 ? '近期魅力四射，异性缘极佳！' : score >= 60 ? '有不错的缘分在靠近，多出门走走。' : '缘分需要等待，先做好自己。'}</div>
+      <div class="result-footer">🔮 仅供娱乐参考</div>
+    `;
+  } else if (type === 'lucky') {
+    const nums = Array.from({length:6}, (_, i) => LUCKY_NUMS[(hash(seed+i) % LUCKY_NUMS.length)]);
+    html = `
+      <div class="result-header">
+        <div class="result-type">今日幸运数字</div>
+        <div class="result-title">${nums.join(' · ')}</div>
+        <div class="result-seal">🍀</div>
+      </div>
+      <div class="result-body">今日的幸运数字是 ${nums[0]}，可以试试用这几个数字买彩票或者选座位号哦！</div>
+      <div class="result-footer">🔮 仅供娱乐参考</div>
+    `;
+  } else if (type === 'zodiac') {
+    const today = new Date();
+    const zIdx = getZodiac(today.getMonth()+1, today.getDate());
+    const zodiac = ZODIAC[zIdx];
+    const score = 60 + Math.floor(hash(seed) % 41);
+    html = `
+      <div class="result-header">
+        <div class="result-type">星座运势</div>
+        <div class="result-title">${zodiac}</div>
+        <div class="result-seal">${['♈','♉','♊','♋','♌','♍','♎','♏','♐','♑','♒','♓'][zIdx]}</div>
+      </div>
+      <div class="result-body">今日运势：${score}分。综合表现${score >= 80 ? '非常出色' : score >= 60 ? '中规中矩' : '需要谨慎'}。${score >= 80 ? '做什么都顺，把握机会！' : score >= 60 ? '保持平常心，稳中求进。' : '低调行事，避免冲动。'}</div>
+      <div class="result-footer">🔮 仅供娱乐参考</div>
+    `;
+  }
+
+  card.className = 'result-card active';
+  card.innerHTML = html;
+  card.scrollIntoView({ behavior: 'smooth' });
+}
+
+function getQuestionName(q) {
+  return { overall:'综合运势', love:'姻缘感情', career:'事业财运', health:'健康平安', study:'学业考试' }[q] || '运势';
+}
+
+// ── History ──
+function loadHistory() {
+  const h = localStorage.getItem('fortune-history');
+  return h ? JSON.parse(h) : [];
+}
+function saveHistory(item) {
+  const h = loadHistory();
+  h.unshift(item);
+  if (h.length > 20) h.pop();
+  localStorage.setItem('fortune-history', JSON.stringify(h));
+  renderHistory();
+}
+function renderHistory() {
+  const list = document.getElementById('history-list');
+  const h = loadHistory();
+  list.innerHTML = h.map(item => `
+    <div class="history-item">
+      <div class="history-icon">${item.icon}</div>
+      <div class="history-info">
+        <div class="history-type">${item.question}</div>
+        <div class="history-text">${item.name} · ${item.title}</div>
+      </div>
+      <div class="history-date">${item.date}</div>
+    </div>
+  `).join('');
+}
+
+function shareResult() {
+  if (navigator.share) {
+    navigator.share({ title: '算命先生', text: '我刚算了一卦，快来试试！🔮' });
+  } else {
+    const el = document.createElement('textarea');
+    el.value = '我刚在「算命先生」算了一卦，快来试试！🔮';
+    document.body.appendChild(el); el.select();
+    document.execCommand('copy'); el.remove();
+    alert('已复制到剪贴板！');
+  }
+}
+
+renderHistory();
+</script>
+</body>
+</html>

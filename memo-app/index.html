@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1a1a2e">
+<title>备忘录 // MEMO</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;700;900&family=Noto+Serif+SC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #1a1a2e; --card: #16213e; --accent: #e94560;
+  --accent2: #0f3460; --text: #eee; --dim: #666;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --note-colors: #e94560, #6c5ce7, #00b894, #fdcb6e, #0984e3, #e17055;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: 'Noto Sans SC', system-ui, sans-serif;
+  background: var(--bg); color: var(--text);
+  min-height: 100vh; min-height: 100dvh;
+}
+
+/* Header */
+.header {
+  padding: 20px; display: flex; align-items: center; justify-content: space-between;
+}
+.header h1 { font-size: 1.3rem; font-weight: 900; }
+.header-actions { display: flex; gap: 8px; }
+.header-btn {
+  background: var(--card); border: none; color: var(--text);
+  width: 36px; height: 36px; border-radius: 10px;
+  font-size: 1rem; cursor: pointer;
+}
+
+/* Search */
+.search-bar {
+  padding: 0 20px; margin-bottom: 15px;
+}
+.search-input {
+  width: 100%; background: var(--card);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 12px; padding: 12px 16px;
+  color: var(--text); font-family: inherit;
+  font-size: 0.9rem; outline: none;
+}
+.search-input::placeholder { color: var(--dim); }
+
+/* Category Tabs */
+.cat-tabs {
+  display: flex; gap: 8px; padding: 0 20px;
+  margin-bottom: 15px; overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.cat-tabs::-webkit-scrollbar { display: none; }
+.cat-tab {
+  flex-shrink: 0; padding: 6px 14px;
+  border-radius: 20px; border: 1px solid rgba(255,255,255,0.08);
+  background: transparent; color: var(--dim);
+  font-family: inherit; font-size: 0.75rem; cursor: pointer;
+  transition: all 0.2s;
+}
+.cat-tab.active {
+  background: var(--accent); color: white;
+  border-color: var(--accent);
+}
+
+/* Notes Grid */
+.notes-grid {
+  display: grid; grid-template-columns: repeat(2, 1fr);
+  gap: 10px; padding: 0 20px;
+  padding-bottom: calc(90px + var(--safe-b));
+}
+.note-card {
+  border-radius: 14px; padding: 16px;
+  min-height: 140px; cursor: pointer;
+  transition: transform 0.2s;
+  position: relative; overflow: hidden;
+}
+.note-card:active { transform: scale(0.97); }
+.note-card .pin {
+  position: absolute; top: 8px; right: 8px;
+  font-size: 0.8rem; opacity: 0.5;
+}
+.note-card .title {
+  font-size: 0.9rem; font-weight: 700;
+  margin-bottom: 6px; line-height: 1.3;
+}
+.note-card .content {
+  font-size: 0.75rem; opacity: 0.7;
+  line-height: 1.5;
+  display: -webkit-box; -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical; overflow: hidden;
+}
+.note-card .meta {
+  margin-top: 10px; font-size: 0.6rem;
+  opacity: 0.4;
+}
+
+/* Color themes */
+.note-c0 { background: #e94560; color: white; }
+.note-c1 { background: #6c5ce7; color: white; }
+.note-c2 { background: #00b894; color: white; }
+.note-c3 { background: #fdcb6e; color: #333; }
+.note-c4 { background: #0984e3; color: white; }
+.note-c5 { background: #e17055; color: white; }
+
+/* Empty */
+.empty-state {
+  grid-column: 1 / -1;
+  text-align: center; padding: 60px 20px;
+  color: var(--dim);
+}
+.empty-state .icon { font-size: 3rem; margin-bottom: 10px; }
+
+/* FAB */
+.fab {
+  position: fixed; bottom: calc(25px + var(--safe-b));
+  right: 20px; width: 56px; height: 56px;
+  border-radius: 50%; border: none;
+  background: var(--accent); color: white;
+  font-size: 1.8rem; cursor: pointer;
+  box-shadow: 0 6px 20px rgba(233,69,96,0.4);
+  z-index: 50;
+}
+.fab:active { transform: scale(0.9); }
+
+/* Editor */
+.editor-overlay {
+  display: none; position: fixed; inset: 0;
+  background: var(--bg); z-index: 100;
+  flex-direction: column;
+}
+.editor-overlay.active { display: flex; }
+.editor-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 15px 20px; padding-top: calc(15px + env(safe-area-inset-top, 0px));
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+.editor-header button {
+  background: none; border: none; color: var(--accent);
+  font-family: inherit; font-size: 0.9rem; font-weight: 700;
+  cursor: pointer;
+}
+.editor-header .title { font-size: 0.9rem; color: var(--dim); }
+.editor-actions { display: flex; gap: 12px; }
+
+.color-picker {
+  display: flex; gap: 8px; padding: 12px 20px;
+}
+.color-dot {
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 3px solid transparent; cursor: pointer;
+}
+.color-dot.active { border-color: white; }
+
+.editor-body {
+  flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 12px;
+}
+.editor-title {
+  background: transparent; border: none; outline: none;
+  color: var(--text); font-family: 'Noto Serif SC', serif;
+  font-size: 1.4rem; font-weight: 700;
+}
+.editor-title::placeholder { color: var(--dim); }
+.editor-content {
+  flex: 1; background: transparent; border: none; outline: none;
+  color: var(--text); font-family: 'Noto Serif SC', serif;
+  font-size: 1rem; line-height: 1.8; resize: none;
+}
+.editor-content::placeholder { color: var(--dim); }
+
+/* Context Menu */
+.ctx-menu {
+  display: none; position: fixed; bottom: 0; left: 0; right: 0;
+  background: var(--card); border-radius: 16px 16px 0 0;
+  padding: 10px; padding-bottom: calc(10px + var(--safe-b));
+  z-index: 200;
+}
+.ctx-menu.active { display: block; }
+.ctx-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px; border-radius: 10px;
+  cursor: pointer; font-size: 0.9rem;
+}
+.ctx-item:active { background: rgba(255,255,255,0.05); }
+.ctx-item.danger { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>📝 备忘录</h1>
+  <div class="header-actions">
+    <button class="header-btn" onclick="toggleSort()">↕</button>
+  </div>
+</div>
+
+<div class="search-bar">
+  <input class="search-input" id="search" placeholder="🔍 搜索笔记..." oninput="render()">
+</div>
+
+<div class="cat-tabs" id="cat-tabs"></div>
+
+<div class="notes-grid" id="notes-grid"></div>
+
+<button class="fab" onclick="openEditor()">+</button>
+
+<!-- Editor -->
+<div class="editor-overlay" id="editor">
+  <div class="editor-header">
+    <button onclick="closeEditor()">取消</button>
+    <span class="title" id="editor-title-label">新建笔记</span>
+    <div class="editor-actions">
+      <button id="btn-pin" onclick="togglePin()">📌</button>
+      <button onclick="saveNote()">完成</button>
+    </div>
+  </div>
+  <div class="color-picker" id="color-picker"></div>
+  <div class="editor-body">
+    <input class="editor-title" id="note-title" placeholder="标题">
+    <textarea class="editor-content" id="note-content" placeholder="开始写点什么..."></textarea>
+  </div>
+</div>
+
+<!-- Context Menu -->
+<div class="ctx-menu" id="ctx-menu">
+  <div class="ctx-item" onclick="editNote()">✏️ 编辑</div>
+  <div class="ctx-item" onclick="duplicateNote()">📋 复制</div>
+  <div class="ctx-item danger" onclick="deleteNote()">🗑️ 删除</div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════
+   备忘录 - 核心引擎
+   ═══════════════════════════════════════ */
+const COLORS = ['#e94560','#6c5ce7','#00b894','#fdcb6e','#0984e3','#e17055'];
+const CATEGORIES = ['全部', '工作', '生活', '学习', '灵感', '重要'];
+
+let notes = loadNotes();
+let editingId = null;
+let ctxId = null;
+let selectedColor = 0;
+let activeCat = '全部';
+let sortByTime = true;
+
+function loadNotes() {
+  const n = localStorage.getItem('memo-notes');
+  return n ? JSON.parse(n) : [
+    { id: 1, title: '欢迎使用备忘录 🎉', content: '这是一个简洁优雅的备忘录应用。\n\n功能特点：\n• 彩色卡片分类\n• 置顶功能\n• 搜索过滤\n• 本地存储\n\n开始记录你的灵感吧！', color: 0, cat: '生活', pin: true, created: Date.now(), updated: Date.now() },
+    { id: 2, title: '待办事项', content: '1. 学习 JavaScript\n2. 读完《三体》\n3. 健身30分钟\n4. 整理房间', color: 1, cat: '工作', pin: false, created: Date.now() - 86400000, updated: Date.now() - 86400000 },
+  ];
+}
+function saveNotes() { localStorage.setItem('memo-notes', JSON.stringify(notes)); }
+
+// ── Render ──
+function render() {
+  const search = document.getElementById('search').value.toLowerCase();
+  let filtered = notes.filter(n => {
+    if (activeCat !== '全部' && n.cat !== activeCat) return false;
+    if (search && !n.title.toLowerCase().includes(search) && !n.content.toLowerCase().includes(search)) return false;
+    return true;
+  });
+  // Sort: pinned first, then by time
+  filtered.sort((a, b) => {
+    if (a.pin !== b.pin) return b.pin ? 1 : -1;
+    return sortByTime ? b.updated - a.updated : 0;
+  });
+
+  const grid = document.getElementById('notes-grid');
+  if (filtered.length === 0) {
+    grid.innerHTML = '<div class="empty-state"><div class="icon">📝</div>没有找到笔记</div>';
+    return;
+  }
+  grid.innerHTML = filtered.map(n => `
+    <div class="note-card note-c${n.color}" onclick="openCtx(${n.id})">
+      ${n.pin ? '<div class="pin">📌</div>' : ''}
+      <div class="title">${escHtml(n.title) || '无标题'}</div>
+      <div class="content">${escHtml(n.content)}</div>
+      <div class="meta">${formatTime(n.updated)}</div>
+    </div>
+  `).join('');
+}
+
+function renderCatTabs() {
+  const tabs = document.getElementById('cat-tabs');
+  tabs.innerHTML = CATEGORIES.map(c => `
+    <button class="cat-tab ${c === activeCat ? 'active' : ''}" onclick="setCat('${c}')">${c}</button>
+  `).join('');
+}
+
+function renderColorPicker() {
+  const picker = document.getElementById('color-picker');
+  picker.innerHTML = COLORS.map((c, i) => `
+    <div class="color-dot" style="background:${c}" onclick="selectColor(${i})" class="${i === selectedColor ? 'active' : ''}"></div>
+  `).join('');
+  picker.querySelectorAll('.color-dot').forEach((d, i) => {
+    if (i === selectedColor) d.classList.add('active');
+  });
+}
+
+function setCat(cat) { activeCat = cat; renderCatTabs(); render(); }
+function selectColor(i) { selectedColor = i; renderColorPicker(); }
+function toggleSort() { sortByTime = !sortByTime; render(); }
+
+// ── Editor ──
+function openEditor(id) {
+  editingId = id || null;
+  const editor = document.getElementById('editor');
+  editor.classList.add('active');
+  if (id) {
+    const n = notes.find(n => n.id === id);
+    document.getElementById('note-title').value = n.title;
+    document.getElementById('note-content').value = n.content;
+    selectedColor = n.color;
+    document.getElementById('editor-title-label').textContent = '编辑笔记';
+    document.getElementById('btn-pin').textContent = n.pin ? '📌' : '📍';
+  } else {
+    document.getElementById('note-title').value = '';
+    document.getElementById('note-content').value = '';
+    selectedColor = Math.floor(Math.random() * COLORS.length);
+    document.getElementById('editor-title-label').textContent = '新建笔记';
+    document.getElementById('btn-pin').textContent = '📍';
+  }
+  renderColorPicker();
+  document.getElementById('note-title').focus();
+}
+function closeEditor() { document.getElementById('editor').classList.remove('active'); }
+function togglePin() {
+  const btn = document.getElementById('btn-pin');
+  const isPinned = btn.textContent === '📌';
+  btn.textContent = isPinned ? '📍' : '📌';
+}
+function saveNote() {
+  const title = document.getElementById('note-title').value.trim();
+  const content = document.getElementById('note-content').value.trim();
+  if (!title && !content) { closeEditor(); return; }
+  const isPinned = document.getElementById('btn-pin').textContent === '📌';
+  if (editingId) {
+    const n = notes.find(n => n.id === editingId);
+    Object.assign(n, { title, content, color: selectedColor, pin: isPinned, updated: Date.now() });
+  } else {
+    notes.push({
+      id: Date.now(), title, content, color: selectedColor,
+      cat: activeCat === '全部' ? '生活' : activeCat,
+      pin: isPinned, created: Date.now(), updated: Date.now(),
+    });
+  }
+  saveNotes(); closeEditor(); render();
+}
+
+// ── Context Menu ──
+function openCtx(id) {
+  ctxId = id;
+  document.getElementById('ctx-menu').classList.add('active');
+}
+function closeCtx() {
+  document.getElementById('ctx-menu').classList.remove('active');
+  ctxId = null;
+}
+function editNote() { closeCtx(); openEditor(ctxId); }
+function duplicateNote() {
+  const n = notes.find(n => n.id === ctxId);
+  notes.push({ ...n, id: Date.now(), title: n.title + ' (副本)', pin: false, created: Date.now(), updated: Date.now() });
+  saveNotes(); render(); closeCtx();
+}
+function deleteNote() {
+  notes = notes.filter(n => n.id !== ctxId);
+  saveNotes(); render(); closeCtx();
+}
+
+// ── Utils ──
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>'); }
+function formatTime(ts) {
+  const d = new Date(ts);
+  const now = new Date();
+  const diff = now - d;
+  if (diff < 60000) return '刚刚';
+  if (diff < 3600000) return Math.floor(diff/60000) + '分钟前';
+  if (diff < 86400000) return Math.floor(diff/3600000) + '小时前';
+  if (diff < 604800000) return Math.floor(diff/86400000) + '天前';
+  return `${d.getMonth()+1}月${d.getDate()}日`;
+}
+
+// Click outside to close context menu
+document.addEventListener('click', e => {
+  if (!e.target.closest('.ctx-menu') && !e.target.closest('.note-card')) closeCtx();
+});
+
+renderCatTabs();
+render();
+</script>
+</body>
+</html>
