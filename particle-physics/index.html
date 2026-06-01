@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PARTICLE PHYSICS SANDBOX</title>
+<style>
+:root {
+  --bg: #050510;
+  --panel: rgba(10, 15, 30, 0.9);
+  --cyan: #00fff5;
+  --magenta: #ff00ff;
+  --green: #39ff14;
+  --yellow: #ffff00;
+  --orange: #ff6600;
+  --red: #ff0044;
+  --blue: #0088ff;
+  --purple: #aa44ff;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg); color: #ddd;
+  overflow: hidden; width: 100vw; height: 100vh;
+  display: flex; user-select: none;
+}
+
+/* Sidebar */
+#sidebar {
+  width: 220px; min-width: 220px;
+  background: var(--panel);
+  border-right: 1px solid rgba(0,255,245,0.15);
+  display: flex; flex-direction: column;
+  padding: 12px; gap: 10px;
+  overflow-y: auto; z-index: 10;
+}
+#sidebar h1 {
+  font-size: 0.7rem; letter-spacing: 2px;
+  color: var(--cyan); text-shadow: 0 0 10px rgba(0,255,245,0.5);
+  text-align: center; padding: 8px 0;
+  border-bottom: 1px solid rgba(0,255,245,0.15);
+}
+.section-label {
+  font-size: 0.55rem; text-transform: uppercase;
+  letter-spacing: 2px; color: var(--magenta);
+  margin-top: 8px;
+}
+
+/* Tools */
+.tool-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tool-btn {
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
+  color: #aaa; padding: 8px 4px; border-radius: 4px;
+  font-size: 0.65rem; cursor: pointer; text-align: center;
+  transition: all 0.15s;
+}
+.tool-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+.tool-btn.active { border-color: var(--cyan); color: var(--cyan); background: rgba(0,255,245,0.1); box-shadow: 0 0 10px rgba(0,255,245,0.2); }
+.tool-btn .icon { font-size: 1.1rem; display: block; margin-bottom: 2px; }
+
+/* Particle Types */
+.type-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.type-btn {
+  padding: 6px 4px; border-radius: 3px; border: 2px solid transparent;
+  font-size: 0.55rem; cursor: pointer; text-align: center;
+  transition: all 0.15s; background: rgba(255,255,255,0.03);
+}
+.type-btn:hover { background: rgba(255,255,255,0.06); }
+.type-btn.active { border-color: currentColor; }
+.type-dust { color: #888; }
+.type-fire { color: #ff6600; }
+.type-water { color: #0088ff; }
+.type-electric { color: #ffff00; }
+.type-acid { color: #39ff14; }
+.type-plasma { color: #aa44ff; }
+
+/* Sliders */
+.slider-group { display: flex; flex-direction: column; gap: 2px; }
+.slider-label { display: flex; justify-content: space-between; font-size: 0.55rem; color: #888; }
+.slider-label span:last-child { color: var(--cyan); }
+input[type="range"] {
+  -webkit-appearance: none; width: 100%; height: 4px;
+  background: rgba(255,255,255,0.1); border-radius: 2px; outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px;
+  background: var(--cyan); border-radius: 50%; cursor: pointer;
+  box-shadow: 0 0 8px rgba(0,255,245,0.5);
+}
+
+/* Buttons */
+.ctrl-row { display: flex; gap: 6px; }
+.ctrl-btn {
+  flex: 1; padding: 8px; border: 1px solid rgba(255,255,255,0.15);
+  background: rgba(255,255,255,0.04); color: #ccc;
+  border-radius: 4px; font-size: 0.6rem; cursor: pointer;
+  transition: all 0.15s;
+}
+.ctrl-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+.ctrl-btn.pause { border-color: var(--yellow); color: var(--yellow); }
+
+/* Stats */
+#stats {
+  font-size: 0.55rem; color: #666;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  padding-top: 8px; margin-top: auto;
+}
+#stats .val { color: var(--cyan); }
+
+/* Canvas */
+#canvas-wrap {
+  flex: 1; position: relative; overflow: hidden;
+}
+#canvas-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* Gravity direction selector */
+.gravity-dir { display: flex; gap: 4px; }
+.gdir-btn {
+  width: 30px; height: 30px; border-radius: 4px;
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
+  color: #888; font-size: 0.9rem; cursor: pointer; display: flex;
+  align-items: center; justify-content: center;
+}
+.gdir-btn.active { border-color: var(--cyan); color: var(--cyan); }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <h1>PARTICLE PHYSICS</h1>
+
+  <div class="section-label">Tools</div>
+  <div class="tool-grid">
+    <button class="tool-btn active" data-tool="brush" onclick="setTool('brush')"><span class="icon">✏️</span>Brush</button>
+    <button class="tool-btn" data-tool="gravity" onclick="setTool('gravity')"><span class="icon">🕳️</span>Gravity</button>
+    <button class="tool-btn" data-tool="repulse" onclick="setTool('repulse')"><span class="icon">💥</span>Repulse</button>
+    <button class="tool-btn" data-tool="wind" onclick="setTool('wind')"><span class="icon">💨</span>Wind</button>
+    <button class="tool-btn" data-tool="eraser" onclick="setTool('eraser')"><span class="icon">🗑️</span>Erase</button>
+    <button class="tool-btn" data-tool="bomb" onclick="setTool('bomb')"><span class="icon">💣</span>Bomb</button>
+  </div>
+
+  <div class="section-label">Particle Type</div>
+  <div class="type-grid">
+    <button class="type-btn type-dust active" data-type="dust" onclick="setType('dust')">Dust</button>
+    <button class="type-btn type-fire" data-type="fire" onclick="setType('fire')">Fire</button>
+    <button class="type-btn type-water" data-type="water" onclick="setType('water')">Water</button>
+    <button class="type-btn type-electric" data-type="electric" onclick="setType('electric')">Electric</button>
+    <button class="type-btn type-acid" data-type="acid" onclick="setType('acid')">Acid</button>
+    <button class="type-btn type-plasma" data-type="plasma" onclick="setType('plasma')">Plasma</button>
+  </div>
+
+  <div class="section-label">Gravity</div>
+  <div class="slider-group">
+    <div class="slider-label"><span>Strength</span><span id="grav-val">0.15</span></div>
+    <input type="range" id="gravity" min="-2" max="2" step="0.01" value="0.15" oninput="gravStr=+this.value;document.getElementById('grav-val').textContent=this.value">
+  </div>
+  <div class="gravity-dir">
+    <button class="gdir-btn active" onclick="setGravDir(0,1,this)" title="Down">↓</button>
+    <button class="gdir-btn" onclick="setGravDir(0,-1,this)" title="Up">↑</button>
+    <button class="gdir-btn" onclick="setGravDir(-1,0,this)" title="Left">←</button>
+    <button class="gdir-btn" onclick="setGravDir(1,0,this)" title="Right">→</button>
+  </div>
+
+  <div class="section-label">Settings</div>
+  <div class="slider-group">
+    <div class="slider-label"><span>Brush Size</span><span id="bsize-val">20</span></div>
+    <input type="range" id="bsize" min="5" max="80" value="20" oninput="brushSize=+this.value;document.getElementById('bsize-val').textContent=this.value">
+  </div>
+  <div class="slider-group">
+    <div class="slider-label"><span>Spawn Rate</span><span id="srate-val">8</span></div>
+    <input type="range" id="srate" min="1" max="30" value="8" oninput="spawnRate=+this.value;document.getElementById('srate-val').textContent=this.value">
+  </div>
+  <div class="slider-group">
+    <div class="slider-label"><span>Max Particles</span><span id="mpart-val">1500</span></div>
+    <input type="range" id="mpart" min="200" max="5000" step="100" value="1500" oninput="maxParticles=+this.value;document.getElementById('mpart-val').textContent=this.value">
+  </div>
+  <div class="slider-group">
+    <div class="slider-label"><span>Particle Size</span><span id="psize-val">3</span></div>
+    <input type="range" id="psize" min="1" max="10" value="3" oninput="pSize=+this.value;document.getElementById('psize-val').textContent=this.value">
+  </div>
+
+  <div class="section-label">Controls</div>
+  <div class="ctrl-row">
+    <button class="ctrl-btn pause" id="pause-btn" onclick="togglePause()">⏸ Pause</button>
+    <button class="ctrl-btn" onclick="clearAll()">🗑 Clear</button>
+  </div>
+  <div class="ctrl-row">
+    <button class="ctrl-btn" id="trail-btn" onclick="toggleTrail()">Trails: OFF</button>
+    <button class="ctrl-btn" id="connect-btn" onclick="toggleConnect()">Links: OFF</button>
+  </div>
+
+  <div id="stats">
+    FPS: <span class="val" id="fps">0</span><br>
+    Particles: <span class="val" id="pcount">0</span><br>
+    Avg Velocity: <span class="val" id="avgvel">0</span>
+  </div>
+</div>
+
+<div id="canvas-wrap">
+  <canvas id="c"></canvas>
+</div>
+
+<script>
+/* ═══════════════════════════════════════
+   PARTICLE PHYSICS SANDBOX - Engine
+   ═══════════════════════════════════════ */
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H;
+
+function resize() {
+  const wrap = document.getElementById('canvas-wrap');
+  W = canvas.width = wrap.clientWidth;
+  H = canvas.height = wrap.clientHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// State
+let tool = 'brush';
+let pType = 'dust';
+let gravStr = 0.15;
+let gravDx = 0, gravDy = 1;
+let brushSize = 20;
+let spawnRate = 8;
+let maxParticles = 1500;
+let pSize = 3;
+let paused = false;
+let trails = false;
+let connections = false;
+let mouse = { x: 0, y: 0, down: false, dx: 0, dy: 0 };
+let tools = []; // gravity wells, repulsors, wind vectors
+
+// Particle class
+class Particle {
+  constructor(x, y, type) {
+    this.x = x; this.y = y;
+    this.vx = (Math.random() - 0.5) * 2;
+    this.vy = (Math.random() - 0.5) * 2;
+    this.type = type;
+    this.life = 1;
+    this.maxLife = 200 + Math.random() * 300;
+    this.age = 0;
+    this.size = pSize;
+    this.setColors();
+  }
+  setColors() {
+    const c = {
+      dust: ['#888','#aaa','#666'],
+      fire: ['#ff0044','#ff6600','#ffff00'],
+      water: ['#0066ff','#0088ff','#00ccff'],
+      electric: ['#ffff00','#ffffff','#ffff88'],
+      acid: ['#00ff00','#39ff14','#88ff00'],
+      plasma: ['#aa44ff','#ff00ff','#ff44aa'],
+    };
+    this.colors = c[this.type] || c.dust;
+    this.color = this.colors[Math.floor(Math.random() * 3)];
+  }
+  update() {
+    this.age++;
+    // Gravity
+    this.vx += gravDx * gravStr;
+    this.vy += gravDy * gravStr;
+    // Tool forces
+    tools.forEach(t => {
+      const dx = t.x - this.x, dy = t.y - this.y;
+      const dist = Math.sqrt(dx*dx + dy*dy) || 1;
+      if (t.type === 'gravity' && dist < 200) {
+        const force = 2 / dist;
+        this.vx += dx / dist * force;
+        this.vy += dy / dist * force;
+      } else if (t.type === 'repulse' && dist < 150) {
+        const force = 3 / dist;
+        this.vx -= dx / dist * force;
+        this.vy -= dy / dist * force;
+      } else if (t.type === 'wind' && dist < 180) {
+        const strength = 1 - dist / 180;
+        this.vx += t.dx * strength * 0.3;
+        this.vy += t.dy * strength * 0.3;
+      }
+    });
+    // Type behaviors
+    if (this.type === 'fire') { this.vy -= 0.08; this.life -= 0.008; this.vx += (Math.random()-0.5)*0.3; }
+    if (this.type === 'water') { this.vx *= 0.995; this.vy *= 0.995; }
+    if (this.type === 'electric') { this.vx += (Math.random()-0.5)*1.5; this.vy += (Math.random()-0.5)*1.5; }
+    if (this.type === 'plasma') {
+      const cx = W/2, cy = H/2;
+      const dx = cx - this.x, dy = cy - this.y;
+      this.vx += dy * 0.0001;
+      this.vy -= dx * 0.0001;
+    }
+    // Friction
+    this.vx *= 0.99; this.vy *= 0.99;
+    // Move
+    this.x += this.vx; this.y += this.vy;
+    // Walls
+    if (this.x < 0) { this.x = 0; this.vx *= -0.7; }
+    if (this.x > W) { this.x = W; this.vx *= -0.7; }
+    if (this.y < 0) { this.y = 0; this.vy *= -0.7; }
+    if (this.y > H) { this.y = H; this.vy *= -0.7; }
+    // Life
+    if (this.age > this.maxLife * 0.7) this.life -= 0.01;
+    if (this.type === 'acid') this.life -= 0.005;
+  }
+  draw() {
+    const alpha = Math.max(0, this.life);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = this.color;
+    ctx.shadowColor = this.color;
+    ctx.shadowBlur = this.type === 'electric' ? 12 : 6;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size * (0.5 + alpha * 0.5), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+  }
+}
+
+let particles = [];
+let lastTime = 0, frameCount = 0, fpsVal = 0;
+
+function spawn(x, y, count) {
+  for (let i = 0; i < count && particles.length < maxParticles; i++) {
+    const px = x + (Math.random() - 0.5) * brushSize;
+    const py = y + (Math.random() - 0.5) * brushSize;
+    particles.push(new Particle(px, py, pType));
+  }
+}
+
+function acidDissolve() {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    if (p.type !== 'acid') continue;
+    for (let j = particles.length - 1; j >= 0; j--) {
+      if (i === j) continue;
+      const q = particles[j];
+      const dx = p.x - q.x, dy = p.y - q.y;
+      if (dx*dx + dy*dy < 100 && q.type !== 'acid') {
+        q.life -= 0.05;
+        p.life -= 0.01;
+      }
+    }
+  }
+}
+
+function loop(t) {
+  requestAnimationFrame(loop);
+  // FPS
+  frameCount++;
+  if (t - lastTime > 1000) { fpsVal = frameCount; frameCount = 0; lastTime = t; document.getElementById('fps').textContent = fpsVal; }
+
+  if (paused) { drawFrame(); return; }
+
+  // Spawn on mouse
+  if (mouse.down && tool === 'brush') {
+    spawn(mouse.x, mouse.y, Math.ceil(spawnRate / 3));
+  }
+
+  // Acid dissolve
+  acidDissolve();
+
+  // Update
+  let totalVel = 0;
+  particles.forEach(p => { p.update(); totalVel += Math.sqrt(p.vx*p.vx + p.vy*p.vy); });
+  particles = particles.filter(p => p.life > 0);
+
+  // Stats
+  document.getElementById('pcount').textContent = particles.length;
+  document.getElementById('avgvel').textContent = particles.length ? (totalVel / particles.length).toFixed(1) : '0';
+
+  drawFrame();
+}
+
+function drawFrame() {
+  if (trails) {
+    ctx.fillStyle = 'rgba(5, 5, 16, 0.1)';
+    ctx.fillRect(0, 0, W, H);
+  } else {
+    ctx.fillStyle = '#050510';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // Connection lines
+  if (connections && particles.length < 500) {
+    ctx.lineWidth = 0.5;
+    for (let i = 0; i < particles.length; i++) {
+      for (let j = i + 1; j < particles.length; j++) {
+        const dx = particles[i].x - particles[j].x;
+        const dy = particles[i].y - particles[j].y;
+        const dist = dx*dx + dy*dy;
+        if (dist < 3600) {
+          ctx.strokeStyle = particles[i].color;
+          ctx.globalAlpha = (1 - dist/3600) * 0.2;
+          ctx.beginPath();
+          ctx.moveTo(particles[i].x, particles[i].y);
+          ctx.lineTo(particles[j].x, particles[j].y);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Draw tools
+  tools.forEach(t => {
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, t.type === 'gravity' ? 20 : t.type === 'repulse' ? 18 : 15, 0, Math.PI*2);
+    ctx.strokeStyle = t.type === 'gravity' ? 'rgba(0,255,245,0.4)' : t.type === 'repulse' ? 'rgba(255,0,68,0.4)' : 'rgba(255,255,0,0.3)';
+    ctx.lineWidth = 2; ctx.stroke();
+  });
+
+  // Particles
+  particles.forEach(p => p.draw());
+}
+
+// Controls
+function setTool(t) {
+  tool = t;
+  document.querySelectorAll('.tool-btn').forEach(b => b.classList.toggle('active', b.dataset.tool === t));
+}
+function setType(t) {
+  pType = t;
+  document.querySelectorAll('.type-btn').forEach(b => b.classList.toggle('active', b.dataset.type === t));
+}
+function setGravDir(x, y, el) {
+  gravDx = x; gravDy = y;
+  document.querySelectorAll('.gdir-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+}
+function togglePause() {
+  paused = !paused;
+  document.getElementById('pause-btn').textContent = paused ? '▶ Play' : '⏸ Pause';
+}
+function clearAll() { particles = []; tools = []; }
+function toggleTrail() {
+  trails = !trails;
+  document.getElementById('trail-btn').textContent = 'Trails: ' + (trails ? 'ON' : 'OFF');
+}
+function toggleConnect() {
+  connections = !connections;
+  document.getElementById('connect-btn').textContent = 'Links: ' + (connections ? 'ON' : 'OFF');
+}
+
+// Mouse
+canvas.addEventListener('mousedown', e => {
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = (e.clientX - rect.left) * (W / rect.width);
+  mouse.y = (e.clientY - rect.top) * (H / rect.height);
+  mouse.down = true;
+  if (tool === 'gravity' || tool === 'repulse') {
+    tools.push({ x: mouse.x, y: mouse.y, type: tool });
+  } else if (tool === 'wind') {
+    tools.push({ x: mouse.x, y: mouse.y, type: 'wind', dx: 0, dy: 0 });
+  } else if (tool === 'bomb') {
+    // Explosion
+    for (let i = 0; i < 100 && particles.length < maxParticles; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 2 + Math.random() * 6;
+      const p = new Particle(mouse.x, mouse.y, pType);
+      p.vx = Math.cos(angle) * speed;
+      p.vy = Math.sin(angle) * speed;
+      particles.push(p);
+    }
+  } else if (tool === 'eraser') {
+    eraseAt(mouse.x, mouse.y);
+  }
+});
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  const nx = (e.clientX - rect.left) * (W / rect.width);
+  const ny = (e.clientY - rect.top) * (H / rect.height);
+  mouse.dx = nx - mouse.x;
+  mouse.dy = ny - mouse.y;
+  mouse.x = nx; mouse.y = ny;
+  if (tool === 'wind' && mouse.down && tools.length) {
+    const last = tools[tools.length - 1];
+    last.dx = mouse.dx * 0.5; last.dy = mouse.dy * 0.5;
+  }
+  if (tool === 'eraser' && mouse.down) eraseAt(mouse.x, mouse.y);
+});
+canvas.addEventListener('mouseup', () => { mouse.down = false; });
+canvas.addEventListener('mouseleave', () => { mouse.down = false; });
+
+function eraseAt(x, y) {
+  particles = particles.filter(p => {
+    const dx = p.x - x, dy = p.y - y;
+    return dx*dx + dy*dy > brushSize * brushSize;
+  });
+}
+
+// Touch support
+canvas.addEventListener('touchstart', e => { e.preventDefault(); const t = e.touches[0]; canvas.dispatchEvent(new MouseEvent('mousedown', {clientX:t.clientX,clientY:t.clientY})); });
+canvas.addEventListener('touchmove', e => { e.preventDefault(); const t = e.touches[0]; canvas.dispatchEvent(new MouseEvent('mousemove', {clientX:t.clientX,clientY:t.clientY})); });
+canvas.addEventListener('touchend', () => canvas.dispatchEvent(new MouseEvent('mouseup')));
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEON DASHBOARD // CYBERPUNK OS v2.077</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════
+   CYBERPUNK NEON DASHBOARD - STYLES
+   ═══════════════════════════════════════════ */
+
+:root {
+  --cyan: #00fff5;
+  --magenta: #ff00ff;
+  --green: #39ff14;
+  --yellow: #ffff00;
+  --orange: #ff6600;
+  --red: #ff0044;
+  --blue: #0088ff;
+  --bg: #0a0a0f;
+  --panel-bg: rgba(10, 15, 30, 0.85);
+  --panel-border: rgba(0, 255, 245, 0.2);
+  --text: #c0c0d0;
+  --text-dim: #606080;
+  --glow-cyan: 0 0 10px rgba(0, 255, 245, 0.5), 0 0 20px rgba(0, 255, 245, 0.2);
+  --glow-magenta: 0 0 10px rgba(255, 0, 255, 0.5), 0 0 20px rgba(255, 0, 255, 0.2);
+  --glow-green: 0 0 10px rgba(57, 255, 20, 0.5), 0 0 20px rgba(57, 255, 20, 0.2);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Share Tech Mono', monospace;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  width: 100vw;
+  height: 100vh;
+}
+
+/* ── Loading Screen ── */
+#loading-screen {
+  position: fixed; inset: 0; z-index: 10000;
+  background: var(--bg);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  transition: opacity 0.8s ease;
+}
+#loading-screen.fade-out { opacity: 0; pointer-events: none; }
+#loading-screen .loader-text {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 2rem; color: var(--cyan);
+  text-shadow: var(--glow-cyan);
+  animation: glow-pulse 1.5s ease-in-out infinite;
+}
+#loading-screen .loader-bar {
+  width: 300px; height: 3px; margin-top: 30px;
+  background: rgba(0,255,245,0.1); border-radius: 2px; overflow: hidden;
+}
+#loading-screen .loader-bar-fill {
+  height: 100%; width: 0; background: var(--cyan);
+  box-shadow: var(--glow-cyan);
+  animation: load-fill 1.2s ease-out forwards;
+}
+
+/* ── Canvas Layers ── */
+#matrix-rain, #particle-canvas {
+  position: fixed; inset: 0; z-index: 0;
+}
+#particle-canvas { z-index: 1; }
+
+/* ── CRT Overlay ── */
+#crt-overlay {
+  position: fixed; inset: 0; z-index: 9999;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.15) 0px,
+    rgba(0, 0, 0, 0.15) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  animation: crt-flicker 0.1s infinite;
+}
+#crt-overlay::after {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.6) 100%);
+}
+#crt-overlay::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(transparent 50%, rgba(0, 255, 245, 0.02) 50%);
+  background-size: 100% 4px; animation: scanline-scroll 8s linear infinite;
+}
+
+/* ── Dashboard Layout ── */
+#dashboard {
+  position: relative; z-index: 2;
+  display: grid;
+  grid-template-rows: 50px 1fr 250px;
+  grid-template-areas:
+    "header"
+    "widgets"
+    "terminal";
+  width: 100vw; height: 100vh;
+  padding: 12px; gap: 12px;
+}
+
+/* ── Top Bar ── */
+#top-bar {
+  grid-area: header;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 20px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  backdrop-filter: blur(10px);
+}
+#top-bar .sys-title {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 13px; font-weight: 700;
+  color: var(--cyan);
+  text-shadow: var(--glow-cyan);
+  letter-spacing: 3px;
+}
+#top-bar .sys-status {
+  display: flex; gap: 20px; font-size: 11px;
+}
+#top-bar .status-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  display: inline-block; margin-right: 6px;
+  animation: glow-pulse 2s ease-in-out infinite;
+}
+.dot-green { background: var(--green); box-shadow: var(--glow-green); }
+.dot-cyan { background: var(--cyan); box-shadow: var(--glow-cyan); }
+.dot-magenta { background: var(--magenta); box-shadow: var(--glow-magenta); }
+
+/* ── Widget Grid ── */
+#widget-grid {
+  grid-area: widgets;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  gap: 12px;
+}
+
+/* ── Widget Base ── */
+.widget {
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  padding: 16px;
+  position: relative;
+  overflow: hidden;
+  backdrop-filter: blur(10px);
+  animation: slide-in 0.5s ease-out both;
+}
+.widget:nth-child(1) { animation-delay: 0.1s; }
+.widget:nth-child(2) { animation-delay: 0.2s; }
+.widget:nth-child(3) { animation-delay: 0.3s; }
+.widget:nth-child(4) { animation-delay: 0.4s; }
+.widget:nth-child(5) { animation-delay: 0.5s; }
+.widget:nth-child(6) { animation-delay: 0.6s; }
+
+.widget::before {
+  content: ''; position: absolute; top: 0; left: 0;
+  width: 30px; height: 2px;
+  background: var(--cyan);
+  box-shadow: var(--glow-cyan);
+}
+.widget::after {
+  content: ''; position: absolute; top: 0; left: 0;
+  width: 2px; height: 30px;
+  background: var(--cyan);
+  box-shadow: var(--glow-cyan);
+}
+
+.widget-title {
+  font-size: 10px; font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  color: var(--cyan);
+  text-shadow: 0 0 8px rgba(0,255,245,0.4);
+  margin-bottom: 12px;
+  font-family: 'Orbitron', sans-serif;
+}
+
+/* ── Clock Widget ── */
+#clock-widget .clock-time {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 3rem; font-weight: 900;
+  color: var(--cyan);
+  text-shadow: 0 0 20px rgba(0,255,245,0.6), 0 0 40px rgba(0,255,245,0.3);
+  text-align: center;
+  line-height: 1;
+}
+#clock-widget .clock-date {
+  text-align: center; font-size: 12px;
+  color: var(--text-dim); margin-top: 8px;
+}
+#clock-widget .clock-seconds {
+  color: var(--magenta);
+  text-shadow: 0 0 15px rgba(255,0,255,0.5);
+  font-size: 1.5rem;
+}
+
+/* ── Stocks Widget ── */
+#stocks-widget .stock-list { display: flex; flex-direction: column; gap: 6px; }
+.stock-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.05);
+  font-size: 12px;
+}
+.stock-name { color: var(--text-dim); width: 60px; }
+.stock-price { font-weight: 700; width: 70px; text-align: right; }
+.stock-change { width: 60px; text-align: right; font-weight: 700; }
+.stock-up { color: var(--green); }
+.stock-down { color: var(--red); }
+.stock-sparkline { width: 60px; height: 20px; }
+
+/* ── Status Widget ── */
+#status-widget .status-bars { display: flex; flex-direction: column; gap: 10px; }
+.status-bar-item { display: flex; align-items: center; gap: 10px; }
+.status-label { font-size: 11px; width: 45px; color: var(--text-dim); }
+.status-track {
+  flex: 1; height: 8px; background: rgba(255,255,255,0.05);
+  border-radius: 4px; overflow: hidden;
+}
+.status-fill {
+  height: 100%; border-radius: 4px;
+  transition: width 0.8s ease, background 0.5s ease;
+}
+.status-fill.low { background: var(--green); box-shadow: 0 0 8px rgba(57,255,20,0.4); }
+.status-fill.med { background: var(--yellow); box-shadow: 0 0 8px rgba(255,255,0,0.4); }
+.status-fill.high { background: var(--red); box-shadow: 0 0 8px rgba(255,0,68,0.4); animation: glow-pulse 1s infinite; }
+.status-value { font-size: 11px; width: 38px; text-align: right; font-weight: 700; }
+
+/* ── Network Widget ── */
+#network-widget canvas { width: 100%; height: calc(100% - 30px); }
+.network-stats {
+  display: flex; gap: 15px; font-size: 10px; color: var(--text-dim);
+  margin-top: 6px;
+}
+.network-stats span { color: var(--cyan); }
+
+/* ── Weather Widget ── */
+#weather-widget .weather-main {
+  display: flex; align-items: center; gap: 20px;
+}
+.weather-icon {
+  width: 60px; height: 60px; position: relative;
+}
+.weather-temp {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 2.2rem; font-weight: 700;
+  color: var(--yellow);
+  text-shadow: 0 0 15px rgba(255,255,0,0.4);
+}
+.weather-desc { font-size: 12px; color: var(--text-dim); }
+.weather-details {
+  display: flex; gap: 15px; margin-top: 10px; font-size: 11px;
+}
+.weather-details span { color: var(--cyan); }
+
+/* Sun animation */
+.sun { width: 30px; height: 30px; background: var(--yellow); border-radius: 50%;
+  position: absolute; top: 15px; left: 15px;
+  box-shadow: 0 0 20px rgba(255,255,0,0.6);
+  animation: sun-pulse 3s ease-in-out infinite;
+}
+.sun-ray {
+  position: absolute; width: 2px; height: 10px;
+  background: var(--yellow); left: 50%; top: -15px;
+  transform-origin: bottom center;
+  animation: sun-rotate 10s linear infinite;
+}
+
+/* Rain animation */
+.rain-drop {
+  position: absolute; width: 2px; height: 8px;
+  background: linear-gradient(transparent, var(--cyan));
+  animation: rain-fall 0.6s linear infinite;
+}
+
+/* ── Chat Widget ── */
+#chat-widget .chat-feed {
+  height: calc(100% - 10px); overflow-y: auto;
+  display: flex; flex-direction: column; gap: 6px;
+}
+#chat-widget .chat-feed::-webkit-scrollbar { width: 4px; }
+#chat-widget .chat-feed::-webkit-scrollbar-thumb { background: var(--cyan); border-radius: 2px; }
+#chat-widget .chat-feed::-webkit-scrollbar-track { background: transparent; }
+
+.chat-msg { font-size: 11px; animation: slide-in 0.3s ease-out; }
+.chat-user { font-weight: 700; }
+.chat-time { color: var(--text-dim); font-size: 10px; }
+.chat-text { color: var(--text); margin-top: 2px; }
+
+/* ── Terminal ── */
+#terminal-container {
+  grid-area: terminal;
+  background: rgba(5, 5, 16, 0.95);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  display: flex; flex-direction: column;
+  backdrop-filter: blur(10px);
+}
+#terminal-output {
+  flex: 1; overflow-y: auto; padding: 12px;
+  font-size: 13px; line-height: 1.5;
+}
+#terminal-output::-webkit-scrollbar { width: 6px; }
+#terminal-output::-webkit-scrollbar-thumb { background: var(--cyan); border-radius: 3px; }
+#terminal-output::-webkit-scrollbar-track { background: rgba(0,255,245,0.05); }
+
+.term-line { margin-bottom: 2px; word-wrap: break-word; }
+.term-cmd { color: var(--green); }
+.term-output { color: var(--text); }
+.term-error { color: var(--red); }
+.term-info { color: var(--cyan); }
+.term-warning { color: var(--yellow); }
+.term-success { color: var(--green); }
+
+#terminal-input-line {
+  display: flex; align-items: center;
+  padding: 8px 12px;
+  border-top: 1px solid rgba(0,255,245,0.1);
+}
+#terminal-prompt {
+  color: var(--green); font-weight: 700;
+  text-shadow: var(--glow-green);
+  margin-right: 8px; white-space: nowrap;
+}
+#terminal-input {
+  flex: 1; background: transparent; border: none;
+  color: white; font-family: inherit; font-size: 13px;
+  outline: none; caret-color: var(--cyan);
+}
+
+/* ── Audio Visualizer ── */
+#audio-visualizer-container {
+  position: fixed; bottom: 270px; right: 20px; z-index: 10;
+  display: none;
+}
+#audio-visualizer-container.active { display: block; }
+#audio-canvas {
+  width: 200px; height: 200px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: rgba(5, 5, 16, 0.9);
+}
+#audio-toggle {
+  position: fixed; bottom: 270px; right: 20px; z-index: 11;
+  background: var(--panel-bg); border: 1px solid var(--panel-border);
+  color: var(--cyan); padding: 6px 12px; border-radius: 4px;
+  font-family: inherit; font-size: 10px; cursor: pointer;
+  text-transform: uppercase; letter-spacing: 1px;
+}
+#audio-toggle:hover { box-shadow: var(--glow-cyan); }
+
+/* ── Notifications ── */
+#notification-area {
+  position: fixed; top: 60px; right: 20px; z-index: 9998;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.toast {
+  padding: 10px 16px; border-radius: 6px;
+  font-size: 12px; min-width: 250px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  backdrop-filter: blur(10px);
+  animation: toast-in 0.3s ease-out;
+}
+.toast.info { border-left: 3px solid var(--cyan); }
+.toast.success { border-left: 3px solid var(--green); }
+.toast.warning { border-left: 3px solid var(--yellow); }
+.toast.error { border-left: 3px solid var(--red); }
+.toast.fade-out { animation: toast-out 0.3s ease-in forwards; }
+
+/* ── Animations ── */
+@keyframes glow-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+@keyframes load-fill {
+  to { width: 100%; }
+}
+@keyframes crt-flicker {
+  0% { opacity: 0.97; }
+  5% { opacity: 0.95; }
+  10% { opacity: 0.98; }
+  15% { opacity: 0.96; }
+  20% { opacity: 0.99; }
+  100% { opacity: 0.97; }
+}
+@keyframes scanline-scroll {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(4px); }
+}
+@keyframes slide-in {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(50px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes toast-out {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(50px); }
+}
+@keyframes sun-pulse {
+  0%, 100% { box-shadow: 0 0 20px rgba(255,255,0,0.6); }
+  50% { box-shadow: 0 0 35px rgba(255,255,0,0.9); }
+}
+@keyframes sun-rotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes rain-fall {
+  from { transform: translateY(-10px); opacity: 1; }
+  to { transform: translateY(60px); opacity: 0; }
+}
+@keyframes neon-flicker {
+  0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% {
+    text-shadow: 0 0 10px currentColor, 0 0 20px currentColor;
+    opacity: 1;
+  }
+  20%, 24%, 55% {
+    text-shadow: none;
+    opacity: 0.6;
+  }
+}
+
+/* ── Responsive ── */
+@media (max-width: 1200px) {
+  #widget-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 768px) {
+  #widget-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(6, 1fr);
+    overflow-y: auto;
+  }
+  #dashboard { grid-template-rows: 50px 1fr 180px; }
+  .clock-time { font-size: 2rem !important; }
+}
+
+/* ── Noise Texture Overlay ── */
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: 9998;
+  pointer-events: none; opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 256px 256px;
+}
+</style>
+</head>
+<body>
+
+<!-- Loading Screen -->
+<div id="loading-screen">
+  <div class="loader-text">INITIALIZING SYSTEM</div>
+  <div class="loader-bar"><div class="loader-bar-fill"></div></div>
+</div>
+
+<!-- Canvas Layers -->
+<canvas id="matrix-rain"></canvas>
+<canvas id="particle-canvas"></canvas>
+<div id="crt-overlay"></div>
+
+<!-- Dashboard -->
+<div id="dashboard">
+  <!-- Top Bar -->
+  <header id="top-bar">
+    <div class="sys-title">NEON DASHBOARD <span style="color:var(--magenta);font-size:10px;">// v2.077</span></div>
+    <div class="sys-status">
+      <span><span class="status-dot dot-green"></span>SYS ONLINE</span>
+      <span><span class="status-dot dot-cyan"></span>NET: 847 Mbps</span>
+      <span><span class="status-dot dot-magenta"></span>UPTIME: <span id="uptime">00:00:00</span></span>
+    </div>
+  </header>
+
+  <!-- Widget Grid -->
+  <div id="widget-grid">
+    <div class="widget" id="clock-widget">
+      <div class="widget-title">SYSTEM CLOCK</div>
+      <div class="clock-time" id="clock-time">00:00:00</div>
+      <div class="clock-date" id="clock-date">Loading...</div>
+    </div>
+
+    <div class="widget" id="stocks-widget">
+      <div class="widget-title">NEON STOCKS</div>
+      <div class="stock-list" id="stock-list"></div>
+    </div>
+
+    <div class="widget" id="status-widget">
+      <div class="widget-title">SYSTEM STATUS</div>
+      <div class="status-bars" id="status-bars"></div>
+    </div>
+
+    <div class="widget" id="network-widget">
+      <div class="widget-title">NETWORK TRAFFIC</div>
+      <canvas id="network-canvas"></canvas>
+      <div class="network-stats">
+        MAX: <span id="net-max">0</span> Mbps &nbsp;|&nbsp;
+        AVG: <span id="net-avg">0</span> Mbps &nbsp;|&nbsp;
+        CUR: <span id="net-cur">0</span> Mbps
+      </div>
+    </div>
+
+    <div class="widget" id="weather-widget">
+      <div class="widget-title">WEATHER // NEO TOKYO</div>
+      <div class="weather-main" id="weather-main"></div>
+      <div class="weather-details" id="weather-details"></div>
+    </div>
+
+    <div class="widget" id="chat-widget">
+      <div class="widget-title">COMM FEED</div>
+      <div class="chat-feed" id="chat-feed"></div>
+    </div>
+  </div>
+
+  <!-- Terminal -->
+  <div id="terminal-container">
+    <div id="terminal-output"></div>
+    <div id="terminal-input-line">
+      <span id="terminal-prompt">root@neon:~$</span>
+      <input id="terminal-input" type="text" autocomplete="off" spellcheck="false" autofocus>
+    </div>
+  </div>
+</div>
+
+<!-- Audio Visualizer -->
+<button id="audio-toggle">AUDIO</button>
+<div id="audio-visualizer-container">
+  <canvas id="audio-canvas" width="200" height="200"></canvas>
+</div>
+
+<!-- Notifications -->
+<div id="notification-area"></div>
+
+<script>
+/* ═══════════════════════════════════════════
+   CYBERPUNK NEON DASHBOARD - CORE ENGINE
+   ═══════════════════════════════════════════ */
+
+// ── Matrix Rain ──
+class MatrixRain {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.running = false;
+    this.opacity = 0.12;
+    this.chars = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン0123456789!@#$%'.split('');
+    this.fontSize = 14;
+    this.columns = 0;
+    this.drops = [];
+    this.speeds = [];
+    this.brightness = [];
+    this.resize();
+  }
+  resize() {
+    this.canvas.width = window.innerWidth;
+    this.canvas.height = window.innerHeight;
+    this.columns = Math.floor(this.canvas.width / this.fontSize);
+    this.drops = Array.from({ length: this.columns }, () => Math.random() * -100);
+    this.speeds = Array.from({ length: this.columns }, () => 0.5 + Math.random() * 2.5);
+    this.brightness = Array.from({ length: this.columns }, () => 0.3 + Math.random() * 0.7);
+  }
+  draw() {
+    this.ctx.fillStyle = `rgba(10, 10, 15, 0.05)`;
+    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    this.ctx.font = this.fontSize + 'px monospace';
+    for (let i = 0; i < this.columns; i++) {
+      const char = this.chars[Math.floor(Math.random() * this.chars.length)];
+      const x = i * this.fontSize;
+      const y = this.drops[i] * this.fontSize;
+      const b = this.brightness[i];
+      this.ctx.fillStyle = `rgba(0, ${Math.floor(255 * b)}, ${Math.floor(200 * b)}, ${this.opacity * b})`;
+      this.ctx.shadowColor = '#00fff5';
+      this.ctx.shadowBlur = 4;
+      this.ctx.fillText(char, x, y);
+      this.ctx.shadowBlur = 0;
+      if (y > this.canvas.height && Math.random() > 0.975) {
+        this.drops[i] = 0;
+      }
+      this.drops[i] += this.speeds[i];
+    }
+  }
+  start() {
+    this.running = true;
+    const loop = () => {
+      if (!this.running) return;
+      this.draw();
+      requestAnimationFrame(loop);
+    };
+    loop();
+  }
+  stop() { this.running = false; }
+}
+
+// ── Particle System ──
+class ParticleSystem {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.particles = [];
+    this.mouse = { x: -1000, y: -1000 };
+    this.running = false;
+    this.colors = ['#00fff5', '#ff00ff', '#39ff14', '#ffff00', '#ff6600'];
+    this.resize();
+    this.init();
+  }
+  resize() {
+    this.canvas.width = window.innerWidth;
+    this.canvas.height = window.innerHeight;
+  }
+  init() {
+    this.particles = Array.from({ length: 120 }, () => ({
+      x: Math.random() * this.canvas.width,
+      y: Math.random() * this.canvas.height,
+      vx: (Math.random() - 0.5) * 0.8,
+      vy: (Math.random() - 0.5) * 0.8,
+      r: 1 + Math.random() * 2,
+      color: this.colors[Math.floor(Math.random() * this.colors.length)],
+      alpha: 0.4 + Math.random() * 0.6,
+    }));
+  }
+  draw() {
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    for (let i = 0; i < this.particles.length; i++) {
+      const p = this.particles[i];
+      const dx = this.mouse.x - p.x;
+      const dy = this.mouse.y - p.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 100 && dist > 0) {
+        p.vx -= dx / dist * 0.02;
+        p.vy -= dy / dist * 0.02;
+      } else if (dist < 200 && dist > 0) {
+        p.vx += dx / dist * 0.005;
+        p.vy += dy / dist * 0.005;
+      }
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0) p.x = this.canvas.width;
+      if (p.x > this.canvas.width) p.x = 0;
+      if (p.y < 0) p.y = this.canvas.height;
+      if (p.y > this.canvas.height) p.y = 0;
+      p.vx *= 0.99; p.vy *= 0.99;
+
+      this.ctx.beginPath();
+      this.ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      this.ctx.fillStyle = p.color;
+      this.ctx.globalAlpha = p.alpha;
+      this.ctx.shadowColor = p.color;
+      this.ctx.shadowBlur = 8;
+      this.ctx.fill();
+      this.ctx.shadowBlur = 0;
+      this.ctx.globalAlpha = 1;
+
+      for (let j = i + 1; j < this.particles.length; j++) {
+        const p2 = this.particles[j];
+        const d = Math.sqrt((p.x - p2.x) ** 2 + (p.y - p2.y) ** 2);
+        if (d < 120) {
+          this.ctx.beginPath();
+          this.ctx.moveTo(p.x, p.y);
+          this.ctx.lineTo(p2.x, p2.y);
+          this.ctx.strokeStyle = p.color;
+          this.ctx.globalAlpha = (1 - d / 120) * 0.15;
+          this.ctx.lineWidth = 0.5;
+          this.ctx.stroke();
+          this.ctx.globalAlpha = 1;
+        }
+      }
+    }
+  }
+  start() {
+    this.running = true;
+    const loop = () => {
+      if (!this.running) return;
+      this.draw();
+      requestAnimationFrame(loop);
+    };
+    loop();
+  }
+  stop() { this.running = false; }
+  setMouse(x, y) { this.mouse.x = x; this.mouse.y = y; }
+}
+
+// ── Terminal Emulator ──
+class TerminalEmulator {
+  constructor(outputEl, inputEl) {
+    this.output = outputEl;
+    this.input = inputEl;
+    this.history = [];
+    this.historyIndex = -1;
+    this.commands = {};
+    this.startTime = Date.now();
+    this.registerCommands();
+    this.bindEvents();
+    this.welcome();
+  }
+  registerCommands() {
+    this.commands = {
+      help: () => [
+        '╔══════════════════════════════════════╗',
+        '║     NEON TERMINAL - COMMANDS        ║',
+        '╠══════════════════════════════════════╣',
+        '║ help     - Show this help            ║',
+        '║ clear    - Clear terminal            ║',
+        '║ hack     - Initiate hack sequence    ║',
+        '║ matrix   - Toggle matrix rain        ║',
+        '║ weather  - Show weather data         ║',
+        '║ stocks   - Show stock prices         ║',
+        '║ status   - System status             ║',
+        '║ scan     - Network scan              ║',
+        '║ decrypt  - Decrypt text              ║',
+        '║ neofetch - System info               ║',
+        '║ colors   - Color palette             ║',
+        '║ joke     - Random tech joke          ║',
+        '║ quote    - Cyberpunk quote           ║',
+        '║ ascii    - ASCII art                 ║',
+        '║ date     - Current date/time         ║',
+        '║ whoami   - User info                 ║',
+        '║ sudo     - Superuser do              ║',
+        '║ theme    - Switch theme              ║',
+        '║ particles - Toggle particles         ║',
+        '║ audio    - Toggle audio visualizer   ║',
+        '║ about    - About this system         ║',
+        '║ exit     - Close terminal            ║',
+        '╚══════════════════════════════════════╝'
+      ],
+      clear: () => { this.output.innerHTML = ''; return []; },
+      hack: (args) => this.hackAnimation(args[0] || 'target'),
+      matrix: () => { window.matrix.toggle && window.matrix.toggle(); return ['[MATRIX] Rain toggled.']; },
+      particles: () => { window.particles.toggle && window.particles.toggle(); return ['[PARTICLES] System toggled.']; },
+      audio: () => { window.audio.toggle && window.audio.toggle(); return ['[AUDIO] Visualizer toggled.']; },
+      weather: () => [
+        '┌─── WEATHER: NEO TOKYO ───┐',
+        '│ ☁  Overcast, 24°C         │',
+        '│ 💨 Wind: 12 km/h NW       │',
+        '│ 💧 Humidity: 68%           │',
+        '│ 🌡  Feels like: 26°C       │',
+        '│ ⚡ UV Index: 4 (Moderate)  │',
+        '│ 📅 Forecast: Rain tomorrow │',
+        '└───────────────────────────┘'
+      ],
+      stocks: () => [
+        '┌─── NEON STOCKS ─────────────────┐',
+        '│ NEON   ¥4,521.00  ▲ +2.3%       │',
+        '│ CYBR   ¥1,887.50  ▼ -0.8%       │',
+        '│ HACK   ¥7,234.00  ▲ +5.1%       │',
+        '│ GLITCH ¥892.30    ▼ -1.2%        │',
+        '│ PULSE  ¥3,145.75  ▲ +0.4%        │',
+        '│ ZERO   ¥12,890.00 ▲ +3.7%        │',
+        '└──────────────────────────────────┘'
+      ],
+      status: () => {
+        const uptime = Math.floor((Date.now() - this.startTime) / 1000);
+        const h = String(Math.floor(uptime / 3600)).padStart(2, '0');
+        const m = String(Math.floor((uptime % 3600) / 60)).padStart(2, '0');
+        const s = String(uptime % 60).padStart(2, '0');
+        return [
+          '┌─── SYSTEM STATUS ──────────┐',
+          `│ CPU:    ${this.progressBar(67)}  67%   │`,
+          `│ RAM:    ${this.progressBar(54)}  54%   │`,
+          `│ DISK:   ${this.progressBar(71)}  71%   │`,
+          `│ NET:    ${this.progressBar(89)}  89%   │`,
+          `│ UPTIME: ${h}:${m}:${s}               │`,
+          '│ PROCESSES: 247               │',
+          '│ THREADS: 1,834               │',
+          '└─────────────────────────────┘'
+        ];
+      },
+      scan: () => this.scanAnimation(),
+      decrypt: (args) => this.decryptAnimation(args.join(' ') || 'CLASSIFIED'),
+      neofetch: () => [
+        '        ╔══════════╗        root@neon-os',
+        '       ╔╝          ╚╗       ──────────────',
+        '      ╔╝  ◉      ◉  ╚╗      OS: CyberOS 2.077',
+        '      ║    ╲════╱    ║      Kernel: neon-6.1.0-cyber',
+        '      ║      ╲╱      ║      Shell: neon-sh 3.2',
+        '      ╚╗            ╔╝      DE: NeonWM 1.4',
+        '       ╚╗          ╔╝       Terminal: neon-term',
+        '        ╚══════════╝        CPU: Quantum X9 @ 5.2GHz',
+        '                            RAM: 128GB DDR7',
+        '                            GPU: NeonRay RTX 9090',
+      ],
+      colors: () => [
+        '╔══════ COLOR PALETTE ══════╗',
+        '║ \x1b[36m██████ Cyan    #00fff5\x1b[0m ║',
+        '║ \x1b[35m██████ Magenta #ff00ff\x1b[0m ║',
+        '║ \x1b[32m██████ Green   #39ff14\x1b[0m ║',
+        '║ \x1b[33m██████ Yellow  #ffff00\x1b[0m ║',
+        '║ \x1b[31m██████ Orange  #ff6600\x1b[0m ║',
+        '║ \x1b[31m██████ Red     #ff0044\x1b[0m ║',
+        '╚═══════════════════════════╝'
+      ],
+      joke: () => {
+        const jokes = [
+          'Why do programmers prefer dark mode? Because light attracts bugs.',
+          'There are 10 types of people: those who understand binary and those who don\'t.',
+          'A SQL query walks into a bar, sees two tables and asks: "Can I join you?"',
+          'Why did the developer go broke? Because he used up all his cache.',
+          '!false — It\'s funny because it\'s true.',
+          'How many programmers does it take to change a light bulb? None, that\'s a hardware problem.',
+          'Why do Java developers wear glasses? Because they can\'t C#.',
+          'A programmer\'s wife tells him: "Go to the store and buy a gallon of milk. If they have eggs, buy a dozen." He comes home with 12 gallons.',
+          'To understand recursion, you must first understand recursion.',
+          'The best thing about a Boolean is even if you are wrong, you are only off by a bit.',
+        ];
+        return ['🤣 ' + jokes[Math.floor(Math.random() * jokes.length)]];
+      },
+      quote: () => {
+        const quotes = [
+          '"The future is already here — it\'s just not evenly distributed." — William Gibson',
+          '"We are all now connected by the Internet, like neurons in a giant brain." — Stephen Hawking',
+          '"Any sufficiently advanced technology is indistinguishable from magic." — Arthur C. Clarke',
+          '"The only way to do great work is to love what you do." — Steve Jobs',
+          '"In the age of information, the biggest risk is not taking any risk." — Mark Zuckerberg',
+          '"The best way to predict the future is to invent it." — Alan Kay',
+          '"Data is the new oil." — Clive Humby',
+          '"The Internet is the first thing that humanity has built that humanity doesn\'t understand." — Eric Schmidt',
+        ];
+        return ['💬 ' + quotes[Math.floor(Math.random() * quotes.length)]];
+      },
+      ascii: (args) => {
+        const arts = {
+          skull: [
+            '    ╔══════════╗',
+            '   ╔╝  ▓▓▓▓▓▓  ╚╗',
+            '   ║  ▓ ●    ● ▓  ║',
+            '   ║  ▓   ▲▲   ▓  ║',
+            '   ║  ▓ ══════ ▓  ║',
+            '   ╚╗  ▓▓▓▓▓▓  ╔╝',
+            '    ╚══════════╝'
+          ],
+          cat: [
+            '  /\\_/\\  ',
+            ' ( o.o ) ',
+            '  > ^ <  ',
+            ' /|   |\\',
+            '(_|   |_)'
+          ],
+          robot: [
+            '   ┌───┐ ',
+            '   │ ◉ │ ',
+            '┌──┴───┴──┐',
+            '│ ═══ │',
+            '└──┬───┬──┘',
+            '   │   │  ',
+            '  ─┘   └─ '
+          ],
+        };
+        return arts[args[0]] || arts.skull;
+      },
+      date: () => {
+        const now = new Date();
+        return [
+          '📅 ' + now.toISOString(),
+          '⏰ ' + now.toLocaleString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
+          '🌐 UTC: ' + now.toUTCString()
+        ];
+      },
+      whoami: () => ['👤 root (uid=0) — The One Who Hacks The Planet'],
+      sudo: (args) => {
+        if (args[0] === 'rm' && args[1] === '-rf' && args[2] === '/') {
+          return ['🚫 Nice try. Access denied. The matrix protects itself.'];
+        }
+        return ['🔑 Sudo: authenticated. What would you like to do, Neo?'];
+      },
+      theme: (args) => {
+        const themes = {
+          cyberpunk: { primary: '#00fff5', accent: '#ff00ff' },
+          matrix: { primary: '#39ff14', accent: '#00ff00' },
+          synthwave: { primary: '#ff6ec7', accent: '#7b2ff7' },
+          vaporwave: { primary: '#ff71ce', accent: '#01cdfe' },
+        };
+        const t = themes[args[0]] || themes.cyberpunk;
+        document.documentElement.style.setProperty('--cyan', t.primary);
+        document.documentElement.style.setProperty('--magenta', t.accent);
+        return [`🎨 Theme switched to ${args[0] || 'cyberpunk'}`];
+      },
+      about: () => [
+        '╔════════════════════════════════════╗',
+        '║    NEON DASHBOARD // v2.077        ║',
+        '║    Cyberpunk Operating System       ║',
+        '║                                     ║',
+        '║    Built with pure vibes and        ║',
+        '║    a dash of neon glow.             ║',
+        '║                                     ║',
+        '║    Features:                        ║',
+        '║    • Matrix Rain Background         ║',
+        '║    • CRT Screen Effects             ║',
+        '║    • Interactive Terminal            ║',
+        '║    • Live Dashboard Widgets          ║',
+        '║    • Particle System                 ║',
+        '║    • Audio Visualizer                ║',
+        '║    • Easter Eggs                     ║',
+        '║                                     ║',
+        '║    Keyboard Shortcuts:              ║',
+        '║    Ctrl+M  Toggle Matrix            ║',
+        '║    Ctrl+P  Toggle Particles         ║',
+        '║    Ctrl+T  Focus Terminal           ║',
+        '║    Ctrl+A  Toggle Audio             ║',
+        '║    Ctrl+D  Toggle CRT Effects       ║',
+        '╚════════════════════════════════════╝'
+      ],
+      exit: () => {
+        this.output.innerHTML = '';
+        this.input.disabled = true;
+        return ['👋 Terminal session ended.'];
+      },
+      illuminati: () => ['👁  The all-seeing eye has been activated. Stay vigilant.'],
+      hacktheplanet: () => [
+        'HACK THE PLANET! HACK THE PLANET!',
+        '🌍 Initiating global network override...',
+        '🔓 Bypassing firewalls... ████████ 100%',
+        '📡 Accessing mainframe... SUCCESS',
+        '💀 Just kidding. This is a demo. 😄'
+      ],
+    };
+  }
+  progressBar(pct) {
+    const filled = Math.floor(pct / 5);
+    return '[' + '█'.repeat(filled) + '░'.repeat(20 - filled) + ']';
+  }
+  welcome() {
+    this.appendOutput('╔══════════════════════════════════════════╗', 'info');
+    this.appendOutput('║  NEON TERMINAL v2.077                    ║', 'info');
+    this.appendOutput('║  Cyberpunk OS // All Rights Reserved      ║', 'info');
+    this.appendOutput('║  Type "help" for available commands       ║', 'info');
+    this.appendOutput('╚══════════════════════════════════════════╝', 'info');
+    this.appendOutput('', 'output');
+  }
+  appendOutput(text, cls) {
+    const line = document.createElement('div');
+    line.className = 'term-line ' + (cls || 'output');
+    line.textContent = text;
+    this.output.appendChild(line);
+    this.output.scrollTop = this.output.scrollHeight;
+  }
+  processCommand(input) {
+    const trimmed = input.trim();
+    if (!trimmed) return;
+    this.history.push(trimmed);
+    this.historyIndex = this.history.length;
+    this.appendOutput('root@neon:~$ ' + trimmed, 'cmd');
+    const parts = trimmed.split(/\s+/);
+    const cmd = parts[0].toLowerCase();
+    const args = parts.slice(1);
+    if (this.commands[cmd]) {
+      const result = this.commands[cmd](args);
+      if (Array.isArray(result)) {
+        result.forEach(line => this.appendOutput(line, 'output'));
+      }
+    } else {
+      this.appendOutput(`bash: ${cmd}: command not found. Type "help" for commands.`, 'error');
+    }
+  }
+  hackAnimation(target) {
+    const lines = [
+      `[*] Initiating hack on ${target}...`,
+      '[*] Scanning ports... 1, 2, 3... 65535',
+      '[+] Port 22 OPEN (SSH)',
+      '[+] Port 80 OPEN (HTTP)',
+      '[+] Port 443 OPEN (HTTPS)',
+      '[+] Port 3306 OPEN (MySQL)',
+      '[*] Exploiting vulnerability CVE-2077-1337...',
+      '[*] Gaining root access...',
+      '[+] ████████████████████ 100%',
+      '[+] ACCESS GRANTED!',
+      `[*] ${target} has been compromised. Just kidding. 😄`,
+    ];
+    lines.forEach((line, i) => {
+      setTimeout(() => this.appendOutput(line, line.startsWith('[+]') ? 'success' : 'info'), i * 400);
+    });
+    return [];
+  }
+  scanAnimation() {
+    const ips = Array.from({ length: 8 }, () =>
+      `${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)}`
+    );
+    const lines = ['[*] Scanning local network...'];
+    ips.forEach((ip, i) => {
+      const status = Math.random() > 0.3 ? 'UP' : 'DOWN';
+      setTimeout(() => {
+        this.appendOutput(`  [${status === 'UP' ? '+' : '-'}] ${ip} — ${status}`, status === 'UP' ? 'success' : 'error');
+      }, (i + 1) * 300);
+    });
+    setTimeout(() => this.appendOutput(`[*] Scan complete. ${ips.filter(() => Math.random() > 0.3).length} hosts found.`, 'info'), (ips.length + 1) * 300);
+    return [];
+  }
+  decryptAnimation(text) {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
+    let step = 0;
+    const maxSteps = 15;
+    const interval = setInterval(() => {
+      const result = text.split('').map((c, i) => {
+        if (i < step) return c;
+        return chars[Math.floor(Math.random() * chars.length)];
+      }).join('');
+      this.appendOutput(`[DECRYPT] ${result}`, 'warning');
+      step++;
+      if (step > maxSteps) {
+        clearInterval(interval);
+        this.appendOutput(`[DECRYPT] ✓ Decryption complete: "${text}"`, 'success');
+      }
+    }, 100);
+    return [];
+  }
+  bindEvents() {
+    this.input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        this.processCommand(this.input.value);
+        this.input.value = '';
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (this.historyIndex > 0) {
+          this.historyIndex--;
+          this.input.value = this.history[this.historyIndex];
+        }
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (this.historyIndex < this.history.length - 1) {
+          this.historyIndex++;
+          this.input.value = this.history[this.historyIndex];
+        } else {
+          this.historyIndex = this.history.length;
+          this.input.value = '';
+        }
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+        const partial = this.input.value.toLowerCase();
+        const matches = Object.keys(this.commands).filter(c => c.startsWith(partial));
+        if (matches.length === 1) this.input.value = matches[0];
+        else if (matches.length > 1) {
+          this.appendOutput('Matches: ' + matches.join(', '), 'info');
+        }
+      } else if (e.key === 'l' && e.ctrlKey) {
+        e.preventDefault();
+        this.commands.clear();
+      }
+    });
+  }
+}
+
+// ── Notification System ──
+class NotificationSystem {
+  constructor(container) {
+    this.container = container;
+  }
+  show(message, type = 'info', duration = 3000) {
+    const toast = document.createElement('div');
+    toast.className = 'toast ' + type;
+    toast.textContent = message;
+    this.container.appendChild(toast);
+    setTimeout(() => {
+      toast.classList.add('fade-out');
+      setTimeout(() => toast.remove(), 300);
+    }, duration);
+  }
+}
+
+// ═══════════════════════════════════════════
+// WIDGETS
+// ═══════════════════════════════════════════
+
+// ── Clock Widget ──
+class ClockWidget {
+  constructor() {
+    this.timeEl = document.getElementById('clock-time');
+    this.dateEl = document.getElementById('clock-date');
+    this.update();
+    setInterval(() => this.update(), 1000);
+  }
+  update() {
+    const now = new Date();
+    const h = String(now.getHours()).padStart(2, '0');
+    const m = String(now.getMinutes()).padStart(2, '0');
+    const s = String(now.getSeconds()).padStart(2, '0');
+    this.timeEl.innerHTML = `${h}:${m}<span class="clock-seconds">:${s}</span>`;
+    const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    this.dateEl.textContent = `${days[now.getDay()]}, ${months[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
+  }
+}
+
+// ── Stocks Widget ──
+class StocksWidget {
+  constructor() {
+    this.container = document.getElementById('stock-list');
+    this.stocks = [
+      { name: 'NEON', price: 4521, history: [] },
+      { name: 'CYBR', price: 1887, history: [] },
+      { name: 'HACK', price: 7234, history: [] },
+      { name: 'GLITCH', price: 892, history: [] },
+      { name: 'PULSE', price: 3145, history: [] },
+      { name: 'ZERO', price: 12890, history: [] },
+    ];
+    this.stocks.forEach(s => {
+      s.history = Array.from({ length: 20 }, () => s.price + (Math.random() - 0.5) * s.price * 0.05);
+    });
+    this.render();
+    setInterval(() => this.update(), 2000);
+  }
+  update() {
+    this.stocks.forEach(s => {
+      const change = (Math.random() - 0.48) * s.price * 0.02;
+      s.price = Math.max(100, s.price + change);
+      s.history.push(s.price);
+      if (s.history.length > 20) s.history.shift();
+    });
+    this.render();
+  }
+  render() {
+    this.container.innerHTML = this.stocks.map(s => {
+      const first = s.history[0];
+      const changePct = ((s.price - first) / first * 100).toFixed(1);
+      const isUp = s.price >= first;
+      const cls = isUp ? 'stock-up' : 'stock-down';
+      const arrow = isUp ? '▲' : '▼';
+      const canvasId = 'spark-' + s.name;
+      return `<div class="stock-item">
+        <span class="stock-name">${s.name}</span>
+        <span class="stock-price" style="color:${isUp ? 'var(--green)' : 'var(--red)'}">¥${s.price.toFixed(0)}</span>
+        <span class="stock-change ${cls}">${arrow} ${changePct}%</span>
+        <canvas class="stock-sparkline" id="${canvasId}" width="60" height="20"></canvas>
+      </div>`;
+    }).join('');
+    this.stocks.forEach(s => this.drawSparkline(s));
+  }
+  drawSparkline(stock) {
+    const canvas = document.getElementById('spark-' + stock.name);
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const data = stock.history;
+    const min = Math.min(...data);
+    const max = Math.max(...data);
+    const range = max - min || 1;
+    ctx.clearRect(0, 0, 60, 20);
+    ctx.beginPath();
+    data.forEach((val, i) => {
+      const x = (i / (data.length - 1)) * 60;
+      const y = 20 - ((val - min) / range) * 18;
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    const isUp = data[data.length - 1] >= data[0];
+    ctx.strokeStyle = isUp ? '#39ff14' : '#ff0044';
+    ctx.lineWidth = 1.5;
+    ctx.shadowColor = isUp ? '#39ff14' : '#ff0044';
+    ctx.shadowBlur = 4;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+}
+
+// ── Status Widget ──
+class StatusWidget {
+  constructor() {
+    this.container = document.getElementById('status-bars');
+    this.items = [
+      { name: 'CPU', value: 67 },
+      { name: 'RAM', value: 54 },
+      { name: 'DISK', value: 71 },
+      { name: 'NET', value: 89 },
+    ];
+    this.render();
+    setInterval(() => this.update(), 1500);
+  }
+  update() {
+    this.items.forEach(item => {
+      item.value = Math.max(5, Math.min(99, item.value + (Math.random() - 0.5) * 10));
+    });
+    this.render();
+  }
+  render() {
+    this.container.innerHTML = this.items.map(item => {
+      const v = Math.round(item.value);
+      const cls = v < 60 ? 'low' : v < 80 ? 'med' : 'high';
+      return `<div class="status-bar-item">
+        <span class="status-label">${item.name}</span>
+        <div class="status-track"><div class="status-fill ${cls}" style="width:${v}%"></div></div>
+        <span class="status-value" style="color:${cls === 'low' ? 'var(--green)' : cls === 'med' ? 'var(--yellow)' : 'var(--red)'}">${v}%</span>
+      </div>`;
+    }).join('');
+  }
+}
+
+// ── Network Widget ──
+class NetworkWidget {
+  constructor() {
+    this.canvas = document.getElementById('network-canvas');
+    this.ctx = this.canvas.getContext('2d');
+    this.maxEl = document.getElementById('net-max');
+    this.avgEl = document.getElementById('net-avg');
+    this.curEl = document.getElementById('net-cur');
+    this.download = Array.from({ length: 60 }, () => 30 + Math.random() * 40);
+    this.upload = Array.from({ length: 60 }, () => 10 + Math.random() * 20);
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+    setInterval(() => this.update(), 500);
+    this.draw();
+  }
+  resize() {
+    const rect = this.canvas.parentElement.getBoundingClientRect();
+    this.canvas.width = rect.width - 32;
+    this.canvas.height = rect.height - 50;
+    this.draw();
+  }
+  update() {
+    this.download.push(Math.max(5, this.download[this.download.length - 1] + (Math.random() - 0.48) * 15));
+    this.upload.push(Math.max(2, this.upload[this.upload.length - 1] + (Math.random() - 0.48) * 8));
+    if (this.download.length > 60) this.download.shift();
+    if (this.upload.length > 60) this.upload.shift();
+    this.curEl.textContent = Math.round(this.download[this.download.length - 1]);
+    this.maxEl.textContent = Math.round(Math.max(...this.download));
+    this.avgEl.textContent = Math.round(this.download.reduce((a, b) => a + b) / this.download.length);
+    this.draw();
+  }
+  draw() {
+    const { ctx, canvas } = this;
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // Grid
+    ctx.strokeStyle = 'rgba(0, 255, 245, 0.06)';
+    ctx.lineWidth = 0.5;
+    for (let i = 0; i <= 4; i++) {
+      const y = (i / 4) * h;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+
+    const maxVal = 100;
+    const drawLine = (data, color) => {
+      ctx.beginPath();
+      data.forEach((val, i) => {
+        const x = (i / (data.length - 1)) * w;
+        const y = h - (val / maxVal) * h;
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 6;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Fill
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fillStyle = color.replace(')', ', 0.08)').replace('rgb', 'rgba');
+      ctx.fill();
+    };
+
+    drawLine(this.download, 'rgb(0, 255, 245)');
+    drawLine(this.upload, 'rgb(255, 0, 255)');
+  }
+}
+
+// ── Weather Widget ──
+class WeatherWidget {
+  constructor() {
+    this.mainEl = document.getElementById('weather-main');
+    this.detailsEl = document.getElementById('weather-details');
+    this.conditions = ['Clear', 'Partly Cloudy', 'Overcast', 'Light Rain', 'Storm', 'Fog'];
+    this.conditionIndex = 0;
+    this.temp = 22 + Math.random() * 10;
+    this.render();
+    setInterval(() => this.update(), 10000);
+  }
+  update() {
+    this.conditionIndex = (this.conditionIndex + 1) % this.conditions.length;
+    this.temp += (Math.random() - 0.5) * 2;
+    this.render();
+  }
+  getIcon() {
+    const c = this.conditions[this.conditionIndex];
+    if (c.includes('Clear') || c.includes('Cloudy')) {
+      return `<div class="weather-icon">
+        <div class="sun">
+          ${Array.from({ length: 8 }, (_, i) =>
+            `<div class="sun-ray" style="transform:rotate(${i * 45}deg);animation-delay:${i * 0.1}s"></div>`
+          ).join('')}
+        </div>
+      </div>`;
+    }
+    if (c.includes('Rain') || c.includes('Storm')) {
+      return `<div class="weather-icon">
+        <div class="sun" style="background:#666;box-shadow:0 0 15px rgba(100,100,100,0.5);width:25px;height:25px;top:10px;left:18px"></div>
+        ${Array.from({ length: 5 }, (_, i) =>
+          `<div class="rain-drop" style="left:${15 + i * 8}px;animation-delay:${i * 0.15}s"></div>`
+        ).join('')}
+      </div>`;
+    }
+    return `<div class="weather-icon">
+      <div class="sun" style="background:#555;box-shadow:0 0 10px rgba(80,80,80,0.3);width:28px;top:16px;left:16px"></div>
+    </div>`;
+  }
+  render() {
+    const cond = this.conditions[this.conditionIndex];
+    this.mainEl.innerHTML = `
+      ${this.getIcon()}
+      <div>
+        <div class="weather-temp">${this.temp.toFixed(1)}°C</div>
+        <div class="weather-desc">${cond}</div>
+      </div>
+    `;
+    this.detailsEl.innerHTML = `
+      💧 <span>${55 + Math.floor(Math.random() * 30)}%</span> &nbsp;
+      💨 <span>${8 + Math.floor(Math.random() * 15)} km/h</span> &nbsp;
+      🌡 <span>UV ${2 + Math.floor(Math.random() * 6)}</span>
+    `;
+  }
+}
+
+// ── Chat Widget ──
+class ChatWidget {
+  constructor() {
+    this.feed = document.getElementById('chat-feed');
+    this.users = [
+      { name: 'GHOST_42', color: '#00fff5' },
+      { name: 'NEON_BYTE', color: '#ff00ff' },
+      { name: 'CIPHER_X', color: '#39ff14' },
+      { name: 'ZERO_COOL', color: '#ffff00' },
+      { name: 'ACID_BURN', color: '#ff6600' },
+      { name: 'PH4NT0M', color: '#ff0044' },
+    ];
+    this.messages = [
+      'firewall breached on sector 7',
+      'anyone got the new zero-day exploit?',
+      'running quantum decryptor now...',
+      'the grid is heating up tonight',
+      'just patched the neural link firmware',
+      'watching the data streams flow',
+      'anyone else see that anomaly in the feed?',
+      'crypto wallet synced and ready',
+      'the corporate net is crawling tonight',
+      'found a backdoor in the mainframe',
+      'deploying countermeasures NOW',
+      'latency is through the roof',
+      'who left the port scanner running?',
+      'the AI is getting smarter every day',
+      'backup theencrypted vault',
+      'neon lights are flickering again',
+      'someone is sniffing the packets',
+      'upgrading to quantum encryption',
+      'the underground is buzzing tonight',
+      'spotted a rogue node on the network',
+      'running diagnostics on the mainframe',
+      'the simulation is breaking down',
+      'hack the planet!!',
+      'anyone want to join the raid?',
+      'data mining yields are up 40%',
+      'the firewall just adapts and evolves',
+      'lost connection to node 7',
+      'rebooting the central core',
+      'the signal is getting stronger',
+      'we need more bandwidth',
+    ];
+    this.addMessage();
+    setInterval(() => this.addMessage(), 3000 + Math.random() * 4000);
+  }
+  addMessage() {
+    const user = this.users[Math.floor(Math.random() * this.users.length)];
+    const msg = this.messages[Math.floor(Math.random() * this.messages.length)];
+    const now = new Date();
+    const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const div = document.createElement('div');
+    div.className = 'chat-msg';
+    div.innerHTML = `<span class="chat-time">${time}</span> <span class="chat-user" style="color:${user.color}">${user.name}</span><div class="chat-text">${msg}</div>`;
+    this.feed.appendChild(div);
+    if (this.feed.children.length > 30) this.feed.children[0].remove();
+    this.feed.scrollTop = this.feed.scrollHeight;
+  }
+}
+
+// ── Audio Visualizer ──
+class AudioVisualizer {
+  constructor() {
+    this.container = document.getElementById('audio-visualizer-container');
+    this.canvas = document.getElementById('audio-canvas');
+    this.ctx = this.canvas.getContext('2d');
+    this.toggleBtn = document.getElementById('audio-toggle');
+    this.active = false;
+    this.mode = 'bars'; // bars or circular
+    this.audioCtx = null;
+    this.analyser = null;
+    this.dataArray = null;
+    this.stream = null;
+
+    this.toggleBtn.addEventListener('click', () => this.toggle());
+  }
+  async toggle() {
+    if (this.active) {
+      this.stop();
+    } else {
+      await this.start();
+    }
+  }
+  async start() {
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const source = this.audioCtx.createMediaStreamSource(this.stream);
+      this.analyser = this.audioCtx.createAnalyser();
+      this.analyser.fftSize = 256;
+      source.connect(this.analyser);
+      this.dataArray = new Uint8Array(this.analyser.frequencyBinCount);
+      this.active = true;
+      this.container.classList.add('active');
+      this.toggleBtn.textContent = 'STOP';
+      this.draw();
+    } catch (e) {
+      console.log('Audio not available:', e);
+    }
+  }
+  stop() {
+    this.active = false;
+    this.container.classList.remove('active');
+    this.toggleBtn.textContent = 'AUDIO';
+    if (this.stream) {
+      this.stream.getTracks().forEach(t => t.stop());
+    }
+    if (this.audioCtx) {
+      this.audioCtx.close();
+    }
+  }
+  draw() {
+    if (!this.active) return;
+    this.analyser.getByteFrequencyData(this.dataArray);
+    const { ctx, canvas } = this;
+    const w = canvas.width, h = canvas.height;
+    ctx.fillStyle = 'rgba(5, 5, 16, 0.3)';
+    ctx.fillRect(0, 0, w, h);
+
+    if (this.mode === 'bars') {
+      const barCount = 64;
+      const barWidth = w / barCount;
+      for (let i = 0; i < barCount; i++) {
+        const val = this.dataArray[i] / 255;
+        const barH = val * h;
+        const hue = (i / barCount) * 180;
+        ctx.fillStyle = `hsl(${hue}, 100%, 50%)`;
+        ctx.shadowColor = `hsl(${hue}, 100%, 50%)`;
+        ctx.shadowBlur = 8;
+        ctx.fillRect(i * barWidth, h - barH, barWidth - 1, barH);
+      }
+    } else {
+      const cx = w / 2, cy = h / 2, radius = 60;
+      const barCount = 64;
+      for (let i = 0; i < barCount; i++) {
+        const val = this.dataArray[i] / 255;
+        const angle = (i / barCount) * Math.PI * 2;
+        const barLen = val * 30;
+        const x1 = cx + Math.cos(angle) * radius;
+        const y1 = cy + Math.sin(angle) * radius;
+        const x2 = cx + Math.cos(angle) * (radius + barLen);
+        const y2 = cy + Math.sin(angle) * (radius + barLen);
+        const hue = (i / barCount) * 360;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.strokeStyle = `hsl(${hue}, 100%, 50%)`;
+        ctx.lineWidth = 2;
+        ctx.shadowColor = `hsl(${hue}, 100%, 50%)`;
+        ctx.shadowBlur = 6;
+        ctx.stroke();
+      }
+    }
+    ctx.shadowBlur = 0;
+    requestAnimationFrame(() => this.draw());
+  }
+}
+
+// ── Easter Eggs ──
+class EasterEggs {
+  constructor(notify) {
+    this.notify = notify;
+    this.konamiCode = [38,38,40,40,37,39,37,39,66,65];
+    this.konamiIndex = 0;
+    this.clickCount = 0;
+    this.clickTimer = null;
+    document.addEventListener('keydown', (e) => this.onKey(e));
+    document.getElementById('top-bar').addEventListener('click', () => this.onTripleClick());
+  }
+  onKey(e) {
+    if (e.keyCode === this.konamiCode[this.konamiIndex]) {
+      this.konamiIndex++;
+      if (this.konamiIndex === this.konamiCode.length) {
+        this.triggerKonami();
+        this.konamiIndex = 0;
+      }
+    } else {
+      this.konamiIndex = 0;
+    }
+  }
+  onTripleClick() {
+    this.clickCount++;
+    clearTimeout(this.clickTimer);
+    this.clickTimer = setTimeout(() => { this.clickCount = 0; }, 500);
+    if (this.clickCount >= 3) {
+      this.clickCount = 0;
+      this.triggerSecret();
+    }
+  }
+  triggerKonami() {
+    this.notify.show('🎮 KONAMI CODE ACTIVATED! +30 LIVES', 'success');
+    document.body.style.animation = 'none';
+    document.body.offsetHeight;
+    document.body.style.filter = 'hue-rotate(180deg)';
+    setTimeout(() => { document.body.style.filter = ''; }, 3000);
+  }
+  triggerSecret() {
+    this.notify.show('👁 SECRET PANEL UNLOCKED', 'info');
+    const panel = document.createElement('div');
+    panel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:10001;background:rgba(10,15,30,0.95);border:2px solid var(--magenta);border-radius:12px;padding:40px;text-align:center;color:var(--magenta);font-family:Orbitron;animation:slide-in 0.3s ease;box-shadow:0 0 30px rgba(255,0,255,0.3);';
+    panel.innerHTML = '<div style="font-size:3rem;margin-bottom:15px">👁</div><div style="font-size:1.2rem;margin-bottom:10px">YOU FOUND THE SECRET</div><div style="font-size:0.8rem;color:var(--text-dim)">The matrix sees all. The matrix knows all.</div><button onclick="this.parentElement.remove()" style="margin-top:20px;background:transparent;border:1px solid var(--magenta);color:var(--magenta);padding:8px 20px;border-radius:4px;cursor:pointer;font-family:inherit">CLOSE</button>';
+    document.body.appendChild(panel);
+    setTimeout(() => panel.remove(), 10000);
+  }
+}
+
+// ═══════════════════════════════════════════
+// MAIN APP CONTROLLER
+// ═══════════════════════════════════════════
+class App {
+  constructor() {
+    this.matrixEnabled = true;
+    this.particlesEnabled = true;
+    this.crtEnabled = true;
+  }
+  init() {
+    // Core systems
+    window.matrix = new MatrixRain(document.getElementById('matrix-rain'));
+    window.particles = new ParticleSystem(document.getElementById('particle-canvas'));
+
+    // Add toggle methods
+    window.matrix.toggle = () => {
+      this.matrixEnabled = !this.matrixEnabled;
+      this.matrixEnabled ? window.matrix.start() : window.matrix.stop();
+      document.getElementById('matrix-rain').style.opacity = this.matrixEnabled ? 1 : 0;
+      this.notify.show(`Matrix Rain: ${this.matrixEnabled ? 'ON' : 'OFF'}`, 'info');
+    };
+    window.particles.toggle = () => {
+      this.particlesEnabled = !this.particlesEnabled;
+      this.particlesEnabled ? window.particles.start() : window.particles.stop();
+      document.getElementById('particle-canvas').style.opacity = this.particlesEnabled ? 1 : 0;
+      this.notify.show(`Particles: ${this.particlesEnabled ? 'ON' : 'OFF'}`, 'info');
+    };
+
+    // Notifications
+    this.notify = new NotificationSystem(document.getElementById('notification-area'));
+
+    // Widgets
+    new ClockWidget();
+    new StocksWidget();
+    new StatusWidget();
+    new NetworkWidget();
+    new WeatherWidget();
+    new ChatWidget();
+
+    // Terminal
+    window.terminal = new TerminalEmulator(
+      document.getElementById('terminal-output'),
+      document.getElementById('terminal-input')
+    );
+
+    // Audio Visualizer
+    window.audio = new AudioVisualizer();
+
+    // Easter Eggs
+    new EasterEggs(this.notify);
+
+    // Mouse tracking for particles
+    document.addEventListener('mousemove', (e) => {
+      window.particles.setMouse(e.clientX, e.clientY);
+    });
+
+    // Resize
+    window.addEventListener('resize', () => {
+      window.matrix.resize();
+      window.particles.resize();
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.key === 'm') { e.preventDefault(); window.matrix.toggle(); }
+      if (e.ctrlKey && e.key === 'p') { e.preventDefault(); window.particles.toggle(); }
+      if (e.ctrlKey && e.key === 't') { e.preventDefault(); document.getElementById('terminal-input').focus(); }
+      if (e.ctrlKey && e.key === 'd') {
+        e.preventDefault();
+        this.crtEnabled = !this.crtEnabled;
+        document.getElementById('crt-overlay').style.display = this.crtEnabled ? '' : 'none';
+        this.notify.show(`CRT Effects: ${this.crtEnabled ? 'ON' : 'OFF'}`, 'info');
+      }
+    });
+
+    // Start systems
+    window.matrix.start();
+    window.particles.start();
+
+    // Uptime counter
+    this.startTime = Date.now();
+    setInterval(() => this.updateUptime(), 1000);
+
+    // Welcome notification
+    setTimeout(() => this.notify.show('System online. Welcome to Neon Dashboard.', 'success'), 2000);
+    setTimeout(() => this.notify.show('Tip: Type "help" in terminal for commands', 'info'), 4000);
+  }
+  updateUptime() {
+    const uptime = Math.floor((Date.now() - this.startTime) / 1000);
+    const h = String(Math.floor(uptime / 3600)).padStart(2, '0');
+    const m = String(Math.floor((uptime % 3600) / 60)).padStart(2, '0');
+    const s = String(uptime % 60).padStart(2, '0');
+    document.getElementById('uptime').textContent = `${h}:${m}:${s}`;
+  }
+}
+
+// ═══════════════════════════════════════════
+// BOOT SEQUENCE
+// ═══════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  // Console art
+  console.log('%c NEON DASHBOARD // v2.077 ', 'background:#0a0a0f;color:#00fff5;font-size:20px;padding:10px;text-shadow:0 0 10px #00fff5');
+  console.log('%c Cyberpunk Operating System ', 'background:#0a0a0f;color:#ff00ff;font-size:12px;padding:5px');
+
+  // Loading screen
+  const loadingScreen = document.getElementById('loading-screen');
+  setTimeout(() => {
+    loadingScreen.classList.add('fade-out');
+    setTimeout(() => loadingScreen.remove(), 800);
+
+    // Initialize app
+    const app = new App();
+    app.init();
+  }, 1500);
+});
+</script>
+</body>
+</html>

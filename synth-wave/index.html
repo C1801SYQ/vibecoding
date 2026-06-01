@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SYNTH.WAVE // Audio Lab</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0a12;
+  --panel: rgba(12, 14, 28, 0.95);
+  --cyan: #00fff5;
+  --magenta: #ff00ff;
+  --green: #39ff14;
+  --yellow: #ffff00;
+  --orange: #ff6600;
+  --blue: #0088ff;
+  --purple: #aa44ff;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Share Tech Mono', monospace;
+  background: var(--bg); color: #ccc;
+  width: 100vw; height: 100vh;
+  display: flex; flex-direction: column;
+  overflow: hidden; user-select: none;
+}
+
+/* Visualizer */
+#viz-section {
+  height: 140px; min-height: 140px;
+  background: #050510;
+  border-bottom: 1px solid rgba(0,255,245,0.15);
+  position: relative;
+}
+#viz-canvas { width: 100%; height: 100%; display: block; }
+#viz-mode {
+  position: absolute; top: 8px; right: 12px;
+  background: transparent; border: 1px solid var(--cyan);
+  color: var(--cyan); padding: 4px 10px; font-family: inherit;
+  font-size: 0.6rem; cursor: pointer; border-radius: 3px;
+}
+
+/* Controls */
+#controls {
+  flex: 1; display: flex; overflow: hidden;
+}
+#synth-panel {
+  flex: 1; padding: 12px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 10px;
+}
+#bottom-panel {
+  height: 260px; min-height: 260px;
+  background: var(--panel);
+  border-top: 1px solid rgba(0,255,245,0.15);
+  display: flex;
+}
+
+/* Sections */
+.section {
+  background: var(--panel);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 6px; padding: 10px;
+}
+.section-title {
+  font-size: 0.55rem; text-transform: uppercase;
+  letter-spacing: 2px; color: var(--magenta);
+  margin-bottom: 8px; font-family: 'Orbitron', sans-serif;
+}
+
+/* Oscillator */
+.osc-row { display: flex; gap: 6px; align-items: center; }
+.osc-btn {
+  padding: 6px 10px; border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.03); color: #888;
+  font-family: inherit; font-size: 0.6rem; cursor: pointer;
+  border-radius: 3px; transition: all 0.15s;
+}
+.osc-btn:hover { background: rgba(255,255,255,0.06); color: #ccc; }
+.osc-btn.active { border-color: var(--cyan); color: var(--cyan); background: rgba(0,255,245,0.08); }
+
+/* Sliders */
+.slider-grp { display: flex; flex-direction: column; gap: 2px; }
+.slider-lbl { display: flex; justify-content: space-between; font-size: 0.5rem; color: #666; }
+.slider-lbl span:last-child { color: var(--cyan); }
+input[type="range"] {
+  -webkit-appearance: none; width: 100%; height: 4px;
+  background: rgba(255,255,255,0.08); border-radius: 2px; outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 12px; height: 12px;
+  background: var(--cyan); border-radius: 50%; cursor: pointer;
+  box-shadow: 0 0 6px rgba(0,255,245,0.5);
+}
+input[type="range"].magenta::-webkit-slider-thumb { background: var(--magenta); box-shadow: 0 0 6px rgba(255,0,255,0.5); }
+input[type="range"].green::-webkit-slider-thumb { background: var(--green); box-shadow: 0 0 6px rgba(57,255,20,0.5); }
+input[type="range"].yellow::-webkit-slider-thumb { background: var(--yellow); box-shadow: 0 0 6px rgba(255,255,0,0.5); }
+
+/* ADSR */
+.adsr-row { display: flex; gap: 8px; }
+.adsr-row .slider-grp { flex: 1; }
+
+/* Keyboard */
+#keyboard-section {
+  flex: 1; padding: 8px; display: flex; flex-direction: column;
+}
+#keyboard {
+  display: flex; height: 100%; position: relative;
+}
+.key {
+  position: relative; border-radius: 0 0 4px 4px;
+  cursor: pointer; transition: all 0.08s;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding-bottom: 6px; font-size: 0.45rem; color: #555;
+}
+.key.white {
+  flex: 1; background: linear-gradient(180deg, #ddd 0%, #fff 100%);
+  border: 1px solid #999; height: 100%;
+}
+.key.black {
+  width: 28px; height: 60%;
+  background: linear-gradient(180deg, #222 0%, #444 100%);
+  border: 1px solid #111; z-index: 2;
+  margin: 0 -14px; color: transparent;
+}
+.key.white:active, .key.white.pressed {
+  background: linear-gradient(180deg, var(--cyan) 0%, #008888 100%);
+  box-shadow: 0 0 15px rgba(0,255,245,0.5);
+}
+.key.black:active, .key.black.pressed {
+  background: linear-gradient(180deg, var(--magenta) 0%, #880088 100%);
+  box-shadow: 0 0 15px rgba(255,0,255,0.5);
+}
+.key .label { pointer-events: none; }
+
+/* Octave controls */
+.octave-row { display: flex; gap: 4px; margin-top: 6px; align-items: center; }
+.oct-btn {
+  padding: 3px 8px; border: 1px solid rgba(255,255,255,0.1);
+  background: transparent; color: #888; font-family: inherit;
+  font-size: 0.55rem; cursor: pointer; border-radius: 3px;
+}
+.oct-btn:hover { color: var(--cyan); border-color: var(--cyan); }
+.oct-label { font-size: 0.5rem; color: #666; margin: 0 6px; }
+
+/* Sequencer */
+#seq-section {
+  width: 380px; min-width: 380px;
+  padding: 8px; display: flex; flex-direction: column;
+  border-left: 1px solid rgba(0,255,245,0.1);
+}
+#seq-header {
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 6px;
+}
+.seq-btn {
+  padding: 4px 10px; border: 1px solid rgba(255,255,255,0.12);
+  background: transparent; color: #aaa; font-family: inherit;
+  font-size: 0.55rem; cursor: pointer; border-radius: 3px;
+}
+.seq-btn:hover { color: #fff; border-color: var(--cyan); }
+.seq-btn.playing { border-color: var(--green); color: var(--green); }
+#bpm-input {
+  width: 50px; background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.1); color: var(--cyan);
+  font-family: inherit; font-size: 0.6rem; text-align: center;
+  padding: 3px; border-radius: 3px;
+}
+#seq-grid {
+  flex: 1; display: flex; flex-direction: column; gap: 2px;
+  overflow-y: auto;
+}
+.seq-track { display: flex; align-items: center; gap: 2px; height: 28px; }
+.seq-track-label {
+  width: 55px; font-size: 0.45rem; color: #666;
+  text-transform: uppercase; letter-spacing: 1px;
+}
+.seq-cell {
+  flex: 1; height: 22px;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.04);
+  border-radius: 2px; cursor: pointer; transition: all 0.1s;
+}
+.seq-cell:hover { background: rgba(255,255,255,0.08); }
+.seq-cell.active { border-color: currentColor; box-shadow: 0 0 6px currentColor; }
+.seq-cell.current { background: rgba(255,255,255,0.12); }
+.seq-cell.c0 { color: var(--cyan); }
+.seq-cell.c1 { color: var(--magenta); }
+.seq-cell.c2 { color: var(--green); }
+.seq-cell.c3 { color: var(--orange); }
+
+/* Preset */
+.preset-row { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+.preset-btn {
+  padding: 3px 8px; border: 1px solid rgba(255,255,255,0.08);
+  background: rgba(255,255,255,0.02); color: #777;
+  font-family: inherit; font-size: 0.45rem; cursor: pointer;
+  border-radius: 3px;
+}
+.preset-btn:hover { color: var(--cyan); border-color: var(--cyan); }
+</style>
+</head>
+<body>
+
+<!-- Visualizer -->
+<div id="viz-section">
+  <canvas id="viz-canvas"></canvas>
+  <button id="viz-mode" onclick="toggleVizMode()">WAVEFORM</button>
+</div>
+
+<!-- Controls -->
+<div id="controls">
+  <div id="synth-panel">
+    <!-- Oscillator -->
+    <div class="section">
+      <div class="section-title">Oscillator</div>
+      <div class="osc-row">
+        <button class="osc-btn active" data-wave="sine" onclick="setWave('sine',this)">Sine</button>
+        <button class="osc-btn" data-wave="square" onclick="setWave('square',this)">Square</button>
+        <button class="osc-btn" data-wave="sawtooth" onclick="setWave('sawtooth',this)">Saw</button>
+        <button class="osc-btn" data-wave="triangle" onclick="setWave('triangle',this)">Tri</button>
+      </div>
+      <div style="display:flex;gap:12px;margin-top:8px;">
+        <div class="slider-grp">
+          <div class="slider-lbl"><span>Detune</span><span id="detune-val">0</span></div>
+          <input type="range" min="-100" max="100" value="0" oninput="synth.detune=+this.value;document.getElementById('detune-val').textContent=this.value">
+        </div>
+        <div class="slider-grp">
+          <div class="slider-lbl"><span>Volume</span><span id="vol-val">0.5</span></div>
+          <input type="range" class="green" min="0" max="1" step="0.01" value="0.5" oninput="synth.volume=+this.value;document.getElementById('vol-val').textContent=(+this.value).toFixed(2)">
+        </div>
+      </div>
+    </div>
+
+    <!-- ADSR -->
+    <div class="section">
+      <div class="section-title">ADSR Envelope</div>
+      <div class="adsr-row">
+        <div class="slider-grp"><div class="slider-lbl"><span>A</span><span id="a-val">0.01</span></div>
+          <input type="range" class="magenta" min="0" max="1" step="0.01" value="0.01" oninput="synth.attack=+this.value;document.getElementById('a-val').textContent=this.value"></div>
+        <div class="slider-grp"><div class="slider-lbl"><span>D</span><span id="d-val">0.1</span></div>
+          <input type="range" class="magenta" min="0" max="1" step="0.01" value="0.1" oninput="synth.decay=+this.value;document.getElementById('d-val').textContent=this.value"></div>
+        <div class="slider-grp"><div class="slider-lbl"><span>S</span><span id="s-val">0.7</span></div>
+          <input type="range" class="magenta" min="0" max="1" step="0.01" value="0.7" oninput="synth.sustain=+this.value;document.getElementById('s-val').textContent=this.value"></div>
+        <div class="slider-grp"><div class="slider-lbl"><span>R</span><span id="r-val">0.3</span></div>
+          <input type="range" class="magenta" min="0" max="2" step="0.01" value="0.3" oninput="synth.release=+this.value;document.getElementById('r-val').textContent=this.value"></div>
+      </div>
+    </div>
+
+    <!-- Effects -->
+    <div class="section">
+      <div class="section-title">Effects</div>
+      <div style="display:flex;gap:12px;">
+        <div class="slider-grp"><div class="slider-lbl"><span>Delay Time</span><span id="dl-t">0.3</span></div>
+          <input type="range" class="yellow" min="0" max="1" step="0.01" value="0.3" oninput="synth.delayTime=+this.value;document.getElementById('dl-t').textContent=this.value"></div>
+        <div class="slider-grp"><div class="slider-lbl"><span>Feedback</span><span id="dl-f">0.3</span></div>
+          <input type="range" class="yellow" min="0" max="0.9" step="0.01" value="0.3" oninput="synth.delayFeedback=+this.value;document.getElementById('dl-f').textContent=this.value"></div>
+        <div class="slider-grp"><div class="slider-lbl"><span>Filter</span><span id="flt-v">5000</span></div>
+          <input type="range" min="100" max="12000" value="5000" oninput="synth.filterFreq=+this.value;document.getElementById('flt-v').textContent=this.value"></div>
+        <div class="slider-grp"><div class="slider-lbl"><span>Resonance</span><span id="flt-r">1</span></div>
+          <input type="range" class="magenta" min="0" max="20" step="0.1" value="1" oninput="synth.filterQ=+this.value;document.getElementById('flt-r').textContent=this.value"></div>
+      </div>
+    </div>
+
+    <!-- Presets -->
+    <div class="section">
+      <div class="section-title">Presets</div>
+      <div class="preset-row">
+        <button class="preset-btn" onclick="loadPreset('neonBass')">Neon Bass</button>
+        <button class="preset-btn" onclick="loadPreset('cyberLead')">Cyber Lead</button>
+        <button class="preset-btn" onclick="loadPreset('retroArp')">Retro Arp</button>
+        <button class="preset-btn" onclick="loadPreset('darkPad')">Dark Pad</button>
+        <button class="preset-btn" onclick="loadPreset('glitchBeat')">Glitch Beat</button>
+        <button class="preset-btn" onclick="loadPreset('ambientWash')">Ambient Wash</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom: Keyboard + Sequencer -->
+  <div id="bottom-panel">
+    <!-- Keyboard -->
+    <div id="keyboard-section">
+      <div class="section-title">Keyboard</div>
+      <div id="keyboard"></div>
+      <div class="octave-row">
+        <button class="oct-btn" onclick="changeOctave(-1)">OCT-</button>
+        <span class="oct-label">Octave: <span id="oct-display">4</span></span>
+        <button class="oct-btn" onclick="changeOctave(1)">OCT+</button>
+      </div>
+    </div>
+
+    <!-- Sequencer -->
+    <div id="seq-section">
+      <div id="seq-header">
+        <button class="seq-btn" id="seq-play" onclick="toggleSeq()">▶ PLAY</button>
+        <span style="font-size:0.5rem;color:#666;">BPM</span>
+        <input id="bpm-input" type="number" value="120" min="60" max="200" onchange="seq.bpm=+this.value">
+        <button class="seq-btn" onclick="clearSeq()">CLEAR</button>
+      </div>
+      <div id="seq-grid"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════
+   SYNTH.WAVE - Audio Engine
+   ═══════════════════════════════════════ */
+let audioCtx, masterGain, analyser, delayNode, delayGain, filterNode, distortionNode;
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0.5;
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 2048;
+  filterNode = audioCtx.createBiquadFilter();
+  filterNode.type = 'lowpass';
+  filterNode.frequency.value = 5000;
+  filterNode.Q.value = 1;
+  delayNode = audioCtx.createDelay(2);
+  delayNode.delayTime.value = 0.3;
+  delayGain = audioCtx.createGain();
+  delayGain.gain.value = 0.3;
+  const delayFeedback = audioCtx.createGain();
+  delayFeedback.gain.value = 0.3;
+  // Routing: osc -> filter -> masterGain -> analyser -> output
+  //                              |-> delay -> delayGain -> delay (feedback) -> masterGain
+  filterNode.connect(masterGain);
+  masterGain.connect(analyser);
+  analyser.connect(audioCtx.destination);
+  masterGain.connect(delayNode);
+  delayNode.connect(delayGain);
+  delayGain.connect(delayFeedback);
+  delayFeedback.connect(delayNode);
+  delayNode.connect(masterGain);
+}
+
+const NOTE_FREQS = {};
+const NOTES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+for (let oct = 0; oct <= 8; oct++) {
+  NOTES.forEach((n, i) => {
+    const midi = (oct + 1) * 12 + i;
+    NOTE_FREQS[n + oct] = 440 * Math.pow(2, (midi - 69) / 12);
+  });
+}
+
+class Synth {
+  constructor() {
+    this.wave = 'sine';
+    this.detune = 0;
+    this.volume = 0.5;
+    this.attack = 0.01;
+    this.decay = 0.1;
+    this.sustain = 0.7;
+    this.release = 0.3;
+    this.delayTime = 0.3;
+    this.delayFeedback = 0.3;
+    this.filterFreq = 5000;
+    this.filterQ = 1;
+    this.voices = {};
+  }
+  noteOn(note) {
+    initAudio();
+    if (this.voices[note]) this.noteOff(note);
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = this.wave;
+    osc.frequency.value = NOTE_FREQS[note] || 440;
+    osc.detune.value = this.detune;
+    const now = audioCtx.currentTime;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(0.3, now + this.attack);
+    gain.gain.linearRampToValueAtTime(0.3 * this.sustain, now + this.attack + this.decay);
+    osc.connect(gain);
+    gain.connect(filterNode);
+    osc.start();
+    this.voices[note] = { osc, gain };
+    filterNode.frequency.value = this.filterFreq;
+    filterNode.Q.value = this.filterQ;
+    delayNode.delayTime.value = this.delayTime;
+    delayGain.gain.value = this.delayFeedback;
+    masterGain.gain.value = this.volume;
+  }
+  noteOff(note) {
+    const v = this.voices[note];
+    if (!v) return;
+    const now = audioCtx.currentTime;
+    v.gain.gain.cancelScheduledValues(now);
+    v.gain.gain.setValueAtTime(v.gain.gain.value, now);
+    v.gain.gain.linearRampToValueAtTime(0, now + this.release);
+    v.osc.stop(now + this.release + 0.05);
+    delete this.voices[note];
+  }
+}
+
+const synth = new Synth();
+
+// ── Keyboard ──
+let octave = 4;
+const keyboardEl = document.getElementById('keyboard');
+const keyMap = {};
+const keyLayout = [
+  {note:'C', type:'white', key:'a'}, {note:'C#', type:'black', key:'w'},
+  {note:'D', type:'white', key:'s'}, {note:'D#', type:'black', key:'e'},
+  {note:'E', type:'white', key:'d'},
+  {note:'F', type:'white', key:'f'}, {note:'F#', type:'black', key:'t'},
+  {note:'G', type:'white', key:'g'}, {note:'G#', type:'black', key:'y'},
+  {note:'A', type:'white', key:'h'}, {note:'A#', type:'black', key:'u'},
+  {note:'B', type:'white', key:'j'},
+  {note:'C', type:'white', key:'k', octOffset:1}, {note:'C#', type:'black', key:'o', octOffset:1},
+  {note:'D', type:'white', key:'l', octOffset:1},
+];
+
+function buildKeyboard() {
+  keyboardEl.innerHTML = '';
+  keyLayout.forEach(k => {
+    const el = document.createElement('div');
+    el.className = 'key ' + k.type;
+    el.dataset.note = k.note;
+    el.dataset.oct = octave + (k.octOffset || 0);
+    el.innerHTML = `<span class="label">${k.key.toUpperCase()}</span>`;
+    keyboardEl.appendChild(el);
+    keyMap[k.key] = el;
+    // Mouse
+    el.addEventListener('mousedown', e => { e.preventDefault(); playNote(el); });
+    el.addEventListener('mouseup', () => stopNote(el));
+    el.addEventListener('mouseleave', () => stopNote(el));
+  });
+}
+function playNote(el) {
+  const note = el.dataset.note + el.dataset.oct;
+  synth.noteOn(note);
+  el.classList.add('pressed');
+}
+function stopNote(el) {
+  const note = el.dataset.note + el.dataset.oct;
+  synth.noteOff(note);
+  el.classList.remove('pressed');
+}
+function changeOctave(d) {
+  octave = Math.max(1, Math.min(7, octave + d));
+  document.getElementById('oct-display').textContent = octave;
+  buildKeyboard();
+}
+buildKeyboard();
+
+// Key events
+const heldKeys = {};
+document.addEventListener('keydown', e => {
+  if (e.repeat || e.target.tagName === 'INPUT') return;
+  const el = keyMap[e.key.toLowerCase()];
+  if (el && !heldKeys[e.key]) { heldKeys[e.key] = true; playNote(el); }
+});
+document.addEventListener('keyup', e => {
+  const el = keyMap[e.key.toLowerCase()];
+  if (el) { heldKeys[e.key] = false; stopNote(el); }
+});
+
+// ── Wave Type ──
+function setWave(type, btn) {
+  synth.wave = type;
+  document.querySelectorAll('.osc-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// ── Visualizer ──
+const vizCanvas = document.getElementById('viz-canvas');
+const vizCtx = vizCanvas.getContext('2d');
+let vizMode = 'bars';
+function toggleVizMode() {
+  vizMode = vizMode === 'bars' ? 'wave' : 'bars';
+  document.getElementById('viz-mode').textContent = vizMode === 'bars' ? 'WAVEFORM' : 'FREQUENCY';
+}
+function drawViz() {
+  requestAnimationFrame(drawViz);
+  const W = vizCanvas.width = vizCanvas.parentElement.clientWidth;
+  const H = vizCanvas.height = vizCanvas.parentElement.clientHeight;
+  vizCtx.fillStyle = '#050510';
+  vizCtx.fillRect(0, 0, W, H);
+  if (!analyser) return;
+  if (vizMode === 'bars') {
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(data);
+    const bars = 80;
+    const bw = W / bars;
+    for (let i = 0; i < bars; i++) {
+      const val = data[Math.floor(i * data.length / bars)] / 255;
+      const bh = val * H * 0.9;
+      const hue = (i / bars) * 180;
+      vizCtx.fillStyle = `hsl(${hue}, 100%, 50%)`;
+      vizCtx.shadowColor = `hsl(${hue}, 100%, 50%)`;
+      vizCtx.shadowBlur = 8;
+      vizCtx.fillRect(i * bw + 1, H - bh, bw - 2, bh);
+    }
+  } else {
+    const data = new Uint8Array(analyser.fftSize);
+    analyser.getByteTimeDomainData(data);
+    vizCtx.beginPath();
+    vizCtx.strokeStyle = '#00fff5';
+    vizCtx.lineWidth = 2;
+    vizCtx.shadowColor = '#00fff5';
+    vizCtx.shadowBlur = 10;
+    const sliceW = W / data.length;
+    for (let i = 0; i < data.length; i++) {
+      const v = data[i] / 128;
+      const y = (v * H) / 2;
+      i === 0 ? vizCtx.moveTo(0, y) : vizCtx.lineTo(i * sliceW, y);
+    }
+    vizCtx.stroke();
+  }
+  vizCtx.shadowBlur = 0;
+}
+drawViz();
+
+// ── Sequencer ──
+const seq = {
+  bpm: 120,
+  playing: false,
+  step: 0,
+  tracks: [
+    { name: 'BASS', wave: 'sawtooth', notes: ['C3','C3','E3','G3','C3','C3','G3','E3','C3','C3','E3','G3','A3','G3','E3','C3'] },
+    { name: 'LEAD', wave: 'square', notes: ['E5','G5','B5','E5','D5','B4','G4','D5','C5','E5','G5','C5','B4','G4','E4','B4'] },
+    { name: 'ARP', wave: 'triangle', notes: ['C4','E4','G4','C5','G4','E4','C4','E4','G4','C5','G4','E4','C4','E4','G4','C5'] },
+    { name: 'SUB', wave: 'sine', notes: ['C2','C2','C2','C2','G2','G2','G2','G2','A2','A2','A2','A2','F2','F2','F2','F2'] },
+  ],
+  grid: null,
+};
+
+function initSeq() {
+  seq.grid = seq.tracks.map(() => Array(16).fill(false));
+}
+initSeq();
+
+function buildSeqGrid() {
+  const grid = document.getElementById('seq-grid');
+  grid.innerHTML = '';
+  seq.tracks.forEach((track, ti) => {
+    const row = document.createElement('div');
+    row.className = 'seq-track';
+    row.innerHTML = `<span class="seq-track-label">${track.name}</span>`;
+    for (let si = 0; si < 16; si++) {
+      const cell = document.createElement('div');
+      cell.className = `seq-cell c${ti}`;
+      cell.dataset.track = ti;
+      cell.dataset.step = si;
+      cell.addEventListener('click', () => {
+        seq.grid[ti][si] = !seq.grid[ti][si];
+        cell.classList.toggle('active', seq.grid[ti][si]);
+      });
+      row.appendChild(cell);
+    }
+    grid.appendChild(row);
+  });
+}
+buildSeqGrid();
+
+let seqInterval = null;
+function toggleSeq() {
+  initAudio();
+  seq.playing = !seq.playing;
+  document.getElementById('seq-play').textContent = seq.playing ? '⏹ STOP' : '▶ PLAY';
+  document.getElementById('seq-play').classList.toggle('playing', seq.playing);
+  if (seq.playing) {
+    seq.step = 0;
+    const ms = (60 / seq.bpm / 4) * 1000;
+    seqInterval = setInterval(seqTick, ms);
+  } else {
+    clearInterval(seqInterval);
+    document.querySelectorAll('.seq-cell.current').forEach(c => c.classList.remove('current'));
+  }
+}
+
+function seqTick() {
+  // Clear previous highlights
+  document.querySelectorAll('.seq-cell.current').forEach(c => c.classList.remove('current'));
+  // Highlight current step
+  document.querySelectorAll(`.seq-cell[data-step="${seq.step}"]`).forEach(c => c.classList.add('current'));
+  // Play active notes
+  seq.tracks.forEach((track, ti) => {
+    if (seq.grid[ti][seq.step]) {
+      const note = track.notes[seq.step % track.notes.length];
+      const oldWave = synth.wave;
+      synth.wave = track.wave;
+      synth.noteOn(note);
+      setTimeout(() => synth.noteOff(note), 100);
+      synth.wave = oldWave;
+    }
+  });
+  seq.step = (seq.step + 1) % 16;
+}
+
+function clearSeq() {
+  seq.grid = seq.tracks.map(() => Array(16).fill(false));
+  document.querySelectorAll('.seq-cell.active').forEach(c => c.classList.remove('active'));
+}
+
+// ── Presets ──
+const presets = {
+  neonBass: { wave:'sawtooth', attack:0.01, decay:0.1, sustain:0.6, release:0.2, filterFreq:800, filterQ:4, detune:5, volume:0.6 },
+  cyberLead: { wave:'square', attack:0.02, decay:0.15, sustain:0.5, release:0.3, filterFreq:3000, filterQ:2, detune:10, volume:0.4 },
+  retroArp: { wave:'triangle', attack:0.005, decay:0.1, sustain:0.3, release:0.1, filterFreq:4000, filterQ:1, detune:0, volume:0.5 },
+  darkPad: { wave:'sine', attack:0.5, decay:0.3, sustain:0.8, release:1.0, filterFreq:1500, filterQ:3, detune:15, volume:0.35 },
+  glitchBeat: { wave:'square', attack:0.001, decay:0.05, sustain:0.1, release:0.05, filterFreq:8000, filterQ:8, detune:30, volume:0.3 },
+  ambientWash: { wave:'sine', attack:1.0, decay:0.5, sustain:0.9, release:2.0, filterFreq:2000, filterQ:1, detune:20, volume:0.25 },
+};
+function loadPreset(name) {
+  const p = presets[name]; if (!p) return;
+  synth.wave = p.wave; synth.attack = p.attack; synth.decay = p.decay;
+  synth.sustain = p.sustain; synth.release = p.release;
+  synth.filterFreq = p.filterFreq; synth.filterQ = p.filterQ;
+  synth.detune = p.detune; synth.volume = p.volume;
+  document.querySelectorAll('.osc-btn').forEach(b => b.classList.toggle('active', b.dataset.wave === p.wave));
+}
+</script>
+</body>
+</html>
