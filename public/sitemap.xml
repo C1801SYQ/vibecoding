@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://vibecoding.pages.dev/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>https://vibecoding.pages.dev/apps/dashboard</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://vibecoding.pages.dev/apps/arcade</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://vibecoding.pages.dev/apps/particle</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://vibecoding.pages.dev/apps/synth</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://vibecoding.pages.dev/apps/art</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://vibecoding.pages.dev/apps/pomodoro</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://vibecoding.pages.dev/apps/expense</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://vibecoding.pages.dev/apps/memo</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://vibecoding.pages.dev/apps/habit</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://vibecoding.pages.dev/apps/fortune</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+</urlset>
